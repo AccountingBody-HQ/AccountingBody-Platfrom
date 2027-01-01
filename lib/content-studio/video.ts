@@ -12,7 +12,7 @@ import { eticpaOf, needsValidAsAt, subjectOf, topicOf } from './brief'
 import type { StudyNote } from './note'
 import { isStudioLevel, jurisdictionOf, levelFieldsOf, type StudioLevel } from './qualification-levels'
 import { addedSubjectName, subjectFieldsOf } from './subject-rules'
-import { VIDEO_KIT_EXAMPLE, VIDEO_KIT_PY, VIDEO_KIT_SHA16 } from './video-kit'
+import { COVER_KIT_PY, COVER_KIT_SHA16, VIDEO_KIT_EXAMPLE, VIDEO_KIT_PY, VIDEO_KIT_SHA16 } from './video-kit'
 import { WORDING } from './wording'
 
 type Made<T> = ({ ok: true } & T) | { ok: false; message: string }
@@ -170,13 +170,14 @@ export function seriesOf(category: string, subjects: readonly Subject[] = []): s
   return addedSubjectName(category, subjects)
 }
 
-/** The checked script as the kit reads it (script.json). */
-export function kitScript(output: ScriptOutput, series = ''): string {
+/** The checked script as the kit reads it (script.json). KT1: with `ofLesson` the kit's last words invite to the course, not to a study note. */
+export function kitScript(output: ScriptOutput, series = '', ofLesson = false): string {
   return JSON.stringify({
     title: output.title,
     fileStem: fileStemOf(output.title),
     thumbnailText: output.script.thumbnailText,
     series,
+    ...(ofLesson ? { fromLesson: true } : {}),
     script: { scenes: output.script.scenes },
   }, null, 1)
 }
@@ -242,6 +243,7 @@ export function productionPrompt(output: ScriptOutput, note: Source, voice: Vide
     `- Download the voice model into a folder called models: ${MODEL_RELEASE}/kokoro-v1.0.onnx and ${MODEL_RELEASE}/voices-v1.0.bin`,
     `- Download the sites' own fonts into a folder called fonts, keeping their names: ${RAW}/dm-serif-display-latin-400-normal.woff2 and ${RAW}/dm-sans-latin-opsz-normal.woff2. Never use any other font; if a download fails, stop and tell me.`,
     `- Write abkit.py exactly as given at the end, then check: the first 16 characters of its SHA-256 must be ${VIDEO_KIT_SHA16}. Different → write it again; still different → stop and tell me.`,
+    `- Write abcover.py exactly as given at the end, beside it; the first 16 characters of its SHA-256 must be ${COVER_KIT_SHA16}. Different → the same as above.`,
     '- python3 abkit.py setup  — it checks the four downloads against the exact files the approved lessons were made with, then makes the .ttf fonts. It must end with setup|done. If it says a file is missing or different, download that file again; still different → stop and tell me.',
     '- Write script.json exactly as given at the end.',
     '',
@@ -255,7 +257,6 @@ export function productionPrompt(output: ScriptOutput, note: Source, voice: Vide
     '- Use only the kit\'s helpers (card and callout among them), colours (NAVY, CARD, CARD2, TEXT, MUTED, DIM, GOLD, GOLD_SOFT) and fonts: font(weight, size) for DM Sans, font(\'Regular\', size, True) for DM Serif Display titles. Gold is for accents, lines, ticks, kickers and key figures, never for small body text. header(f, t, kicker, heading) on every scene except the title card.',
     '- Show every kicker, heading, subheading and element text exactly as written in script.json, and nothing more. Keep 120 px side margins, titles at least 56 px, body text at least 26 px, and give text room: nothing touches an edge or overlaps.',
     '- The quick-check scene shows the question large in a gold-edged panel, and the answer appears with its cue (the kit leaves a three-second pause just before it).',
-    '- Last, def thumb(f, x, y, w, h): one simple picture for the thumbnail, drawn from THIS lesson in gold line work (for example its steps as numbered circles, or its two sides as two panels), inside the box x, y, w, h (about 480 by 380), with no words in it.',
     '- An example of the drawing style, from a proven lesson (do not copy it; draw for THIS lesson):',
     '=====BEGIN example-scenes.py=====',
     VIDEO_KIT_EXAMPLE.trimEnd(),
@@ -266,7 +267,7 @@ export function productionPrompt(output: ScriptOutput, note: Source, voice: Vide
     '',
     'STEP 5 — RENDER',
     `- python3 abkit.py render script.json → ${stem}.mp4 (1920x1080, 30 fps, H.264, AAC 48 kHz, -14 LUFS), ${stem}.srt and ${stem}-chapters.txt.`,
-    `- python3 abkit.py thumbnail script.json → ${stem}-thumbnail.png (1280x720, the series template: the logo, ${series ? `the subject "${series}", ` : ''}the words "${output.script.thumbnailText}", your thumb picture and the web address). Look at it: the picture sits inside its box and touches nothing.`,
+    `- python3 abkit.py thumbnail script.json → ${stem}-thumbnail.png (1280x720; abcover.py draws the whole cover from the words "${output.script.thumbnailText}" and the subject of the film). Look at it: every word is whole and touches nothing. Do not redraw it.`,
     '',
     'STEP 6 — QUALITY CHECKS (do every one and report each result to me)',
     '1. Take frames at several spoken moments in every scene and confirm each element is on screen as its line is spoken, and not before.',
@@ -305,12 +306,16 @@ export function productionPrompt(output: ScriptOutput, note: Source, voice: Vide
     `DELIVERABLES: give me ${stem}.mp4, ${stem}.srt, ${stem}-thumbnail.png and ${stem}-upload-pack.txt.`,
     '',
     '=====BEGIN script.json=====',
-    kitScript(output, series),
+    kitScript(output, series, note.lesson !== undefined && note.lesson !== null),
     '=====END script.json=====',
     '',
     '=====BEGIN abkit.py=====',
     VIDEO_KIT_PY.trimEnd(),
     '=====END abkit.py=====',
+    '',
+    '=====BEGIN abcover.py=====',
+    COVER_KIT_PY.trimEnd(),
+    '=====END abcover.py=====',
   ].join('\n')
 }
 

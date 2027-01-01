@@ -30,7 +30,7 @@ import {
   taggedLink,
   videoBrief,
 } from './video'
-import { VIDEO_KIT_EXAMPLE, VIDEO_KIT_PY, VIDEO_KIT_SHA16 } from './video-kit'
+import { COVER_KIT_PY, COVER_KIT_SHA16, VIDEO_KIT_EXAMPLE, VIDEO_KIT_PY, VIDEO_KIT_SHA16 } from './video-kit'
 import { WORDING } from './wording'
 
 const state = vi.hoisted(() => ({ signedIn: true, db: null as unknown, ai: [] as number[], aiOk: true }))
@@ -119,7 +119,7 @@ describe('the production prompt (MV-1b, D428: the kit, the checked script and th
   it('carries the tested kit byte for byte, with its pinned fingerprint', () => {
     expect(between('abkit.py')).toBe(VIDEO_KIT_PY.trimEnd())
     expect(createHash('sha256').update(VIDEO_KIT_PY).digest('hex').slice(0, 16)).toBe(VIDEO_KIT_SHA16)
-    expect(VIDEO_KIT_SHA16).toBe('e985a2e9594264da')
+    expect(VIDEO_KIT_SHA16).toBe('7df298961e66dc60')
     expect(text).toContain(`the first 16 characters of its SHA-256 must be ${VIDEO_KIT_SHA16}`)
     expect(between('example-scenes.py')).toBe(VIDEO_KIT_EXAMPLE.trimEnd())
   })
@@ -206,12 +206,20 @@ describe('the production prompt (MV-1b, D428: the kit, the checked script and th
     expect(text).not.toContain('scene counter')
   })
 
-  it('makes the series thumbnail from the kit, with the subject and the lesson\'s own picture (V-2, D431)', () => {
-    expect(VIDEO_KIT_PY).toContain("elif cmd == 'thumbnail': thumbnail(script)")
-    expect(VIDEO_KIT_PY).toContain('scenes.thumb(f, 740, 170, 480, 380)')
-    expect(VIDEO_KIT_EXAMPLE).toContain('def thumb(f, x, y, w, h):')
-    expect(text).toContain(`- python3 abkit.py thumbnail script.json → how-to-record-and-reverse-an-accrual-thumbnail.png (1280x720, the series template: the logo, the subject "Financial Accounting", the words "${output.script.thumbnailText}", your thumb picture and the web address).`)
-    expect(text).toContain('- Last, def thumb(f, x, y, w, h): one simple picture for the thumbnail, drawn from THIS lesson in gold line work')
+  it('makes the cover with our own line\'s cover file, from the words and the subject alone: no picture is asked of the render chat (KT1)', () => {
+    expect(VIDEO_KIT_PY).toContain("elif cmd == 'thumbnail': thumbnail(script)"); expect(VIDEO_KIT_PY).toContain('import abcover')
+    expect(between('abcover.py')).toBe(COVER_KIT_PY.trimEnd()); expect(createHash('sha256').update(COVER_KIT_PY).digest('hex').slice(0, 16)).toBe(COVER_KIT_SHA16); expect(COVER_KIT_SHA16).toBe('fed2fa7d9b02a9a0')
+    expect(text).toContain(`the first 16 characters of its SHA-256 must be ${COVER_KIT_SHA16}`); expect(text).toContain('- python3 abkit.py thumbnail script.json → how-to-record-and-reverse-an-accrual-thumbnail.png (1280x720; abcover.py draws the whole cover')
+    expect(text + VIDEO_KIT_EXAMPLE).not.toMatch(/def thumb\(|thumb picture/)
+  })
+
+  it('the last words of a lesson\'s film invite to its course, of a note\'s film to the note (KT1)', () => {
+    expect(JSON.parse(kitScript(output, '', true))).toMatchObject({ fromLesson: true }); expect('fromLesson' in JSON.parse(kitScript(output, ''))).toBe(false)
+    const lesson = productionPrompt(output, { ...NOTE, lesson: { id: 'x', course: 'An invented course', level: 'aat', path: '/free-courses/x/learn/y' } } as unknown as typeof NOTE, 'af_heart', 'standard')
+    expect(lesson).toContain('"fromLesson": true'); expect(text).not.toContain('"fromLesson": true')
+  })
+
+  it('names the subject of a film by the study pages\' own names alone (V-2, D431)', () => {
     expect(seriesOf('taxation')).toBe('Tax')
     expect(seriesOf('audit-assurance')).toBe('Audit and Assurance')
     expect(seriesOf('mock-exams')).toBe('Mock Exams')
@@ -236,7 +244,7 @@ describe('the production prompt (MV-1b, D428: the kit, the checked script and th
     }
     const bodyNote = { ...NOTE, category: 'acca' }
     const bodyText = productionPrompt(output, bodyNote, 'af_heart', 'standard')
-    expect(bodyText).toContain('(1280x720, the series template: the logo, the words "')
+    expect(bodyText).toContain('(1280x720; abcover.py draws the whole cover from the words "')
     expect(bodyText).not.toContain('the subject "')
     expect(JSON.parse(kitScript(output, seriesOf('acca'))).series).toBe('')
   })
