@@ -7,7 +7,8 @@
 //     post box with the key the site already holds for it (lib/adviser-door/box.ts), at most DOOR_LIMITS.run a run;
 //   - FOUR acts and no other, each built here from checked fields and given to the Course Planner's own lessons tool:
 //     read the stage, open the NEXT lesson's making, its prompt, hand in an answer (which passes the planner's own gate
-//     and is saved as a DRAFT). Never the paid AI ("step"), never "again", "correct", "remove", "clear" or "cancel";
+//     and is saved as a DRAFT). Never the paid AI ("step"), never "again", "correct", "remove", "clear" or "cancel"
+//     (a making that has gone stale is closed by the lessons tool itself, as on the screen);
 //   - every request is WRITTEN DOWN FIRST (public.adviser_acts; a request's name stands once), then done, then answered
 //     in the post box beside the request;
 //   - at most DOOR_LIMITS.hour acts an hour and DOOR_LIMITS.day a day.
@@ -24,10 +25,10 @@ import { openRequests, requestText, writeAnswer } from './box'
 
 export const DOOR_ACTS = ['lessons.read', 'lessons.start', 'lessons.prompt', 'lessons.answer'] as const
 export type DoorAct = typeof DOOR_ACTS[number]
-export const DOOR_LIMITS = { hour: 30, day: 200, run: 3 } as const
+export const DOOR_LIMITS = { hour: 30, day: 200, run: 3, unread: 10, startMs: 90_000, inHandMs: 600_000 } as const
 export const DOOR_WORDING = {
   form: 'The request has not the form the door takes: one act of its list, with that act\'s own fields and no other.',
-  tooMany: (hour: boolean) => `The door has taken its ${hour ? `${DOOR_LIMITS.hour} acts of an hour` : `${DOOR_LIMITS.day} acts of a day`}. Nothing was done. Try again later.`,
+  brokenOff: 'An act of this name was begun and broken off: it is not known whether it was done. Read the lessons of the course, then ask again under a new name.',
   used: 'A request of this name was taken already. Nothing was done a second time; its outcome stands in the record of acts.',
   notWritten: 'The act could not be written down, so it was not done.',
 } as const
@@ -63,19 +64,49 @@ export interface DoorDeps { now: () => number; lessons: (req: NextRequest) => Pr
 const LIVE: DoorDeps = { now: () => Date.now(), lessons: lessonsForTheDoor, open: () => openRequests(), read: name => requestText(name), write: (name, answer) => writeAnswer(name, answer) }
 export interface DoorRun { open: boolean; found: number | null; done: { name: string; outcome: string }[] }
 
-/** One run of the door: nothing when it is closed; else the first requests without an answer, one after another. */
+/**
+ * One run of the door: nothing when it is closed; else the requests without an answer, one after another, at most
+ * DOOR_LIMITS.run of them done. TD1C: the switch is read again before each request; no request is begun once the run has
+ * used DOOR_LIMITS.startMs, so that one begun has the rest of the route's time; over the limit of an hour or a day the
+ * requests WAIT (none is used up); one that cannot be read now does not hold up the ones behind it.
+ */
 export async function runDoor(deps: DoorDeps = LIVE): Promise<DoorRun> {
-  const db = getServerSupabase('cron')
-  // 1. The owner's switch. A door that cannot be read is a closed door; a closed door asks nobody anything.
-  const door = await db.from('adviser_door').select('open').eq('id', 1).maybeSingle()
-  if (door.error) reportServerError('adviser door switch not read', door.error, { area: 'cron', code: errorCode(door.error) })
-  if ((door.data as Row | null)?.open !== true) return { open: false, found: null, done: [] }
-  // 2. The requests that wait.
+  const begun = deps.now()
+  if (!(await isOpen())) return { open: false, found: null, done: [] }
   const names = await deps.open()
   if (names === null) return { open: true, found: null, done: [] }
   const done: DoorRun['done'] = []
-  for (const name of names.slice(0, DOOR_LIMITS.run)) done.push({ name, outcome: await oneRequest(name, deps) })
+  let taken = 0, unread = 0
+  for (const name of names) {
+    if (taken >= DOOR_LIMITS.run || unread >= DOOR_LIMITS.unread || deps.now() - begun >= DOOR_LIMITS.startMs) break
+    if (done.length > 0 && !(await isOpen())) break
+    const outcome = await oneRequest(name, deps)
+    done.push({ name, outcome })
+    if (outcome === 'over the limit' || outcome === 'not counted' || outcome === 'not written') break     // the same would meet the next one
+    if (outcome === 'not read' || outcome === 'in hand') unread += 1; else taken += 1
+  }
   return { open: true, found: names.length, done }
+}
+/** The owner's switch. A door that cannot be read is a closed door; a closed door asks nobody anything. */
+async function isOpen(): Promise<boolean> {
+  const door = await getServerSupabase('cron').from('adviser_door').select('open').eq('id', 1).maybeSingle()
+  if (door.error) reportServerError('adviser door switch not read', door.error, { area: 'cron', code: errorCode(door.error) })
+  return (door.data as Row | null)?.open === true
+}
+/** What the record of acts keeps of a sentence: the checks quote short pieces of the handed-in text between double marks; the record keeps none of them (TD1C). */
+export const unquoted = (said: string): string => said.replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g, '"…"').slice(0, 600)
+
+/** The request's name stands in the record already: another run has it in hand, or an earlier one did it and its answer did not reach the post box. It is never done twice. */
+async function stoodAlready(name: string, deps: DoorDeps): Promise<string> {
+  const found = await getServerSupabase('cron').from('adviser_acts').select('at, act, outcome, said').eq('request', name).maybeSingle()
+  const row = found.data as Row | null
+  if (found.error || !row) { reportServerError('adviser door act not read', found.error ?? new Error('no row'), { area: 'cron' }); return 'not read' }
+  const at = Date.parse(String(row.at))
+  // A run lasts five minutes at most: a younger act may still be on its way, and its own answer is the one to have.
+  if (Number.isFinite(at) && deps.now() - at < DOOR_LIMITS.inHandMs) return 'in hand'
+  const outcome = String(row.outcome)
+  await deps.write(name, { act: row.act, outcome: outcome === 'begun' ? 'broken off' : outcome, said: row.said ?? null, error: outcome === 'begun' ? DOOR_WORDING.brokenOff : DOOR_WORDING.used })
+  return 'taken already'
 }
 
 /** One request: read, written down FIRST (its name may stand once), done by the Course Planner's own tool, answered beside the request. */
@@ -89,19 +120,18 @@ async function oneRequest(name: string, deps: DoorDeps): Promise<string> {
   const count = async (ms: number) => { const r = await db.from('adviser_acts').select('id', { count: 'exact', head: true }).gte('at', since(ms)); return r.error ? null : r.count ?? 0 }
   const hour = await count(3_600_000), day = await count(86_400_000)
   if (hour === null || day === null) { reportServerError('adviser door acts not counted', new Error('the record of acts could not be counted'), { area: 'cron' }); return 'not counted' }
-  const refusal = asked === null ? DOOR_WORDING.form : hour >= DOOR_LIMITS.hour ? DOOR_WORDING.tooMany(true) : day >= DOOR_LIMITS.day ? DOOR_WORDING.tooMany(false) : ''
+  if (hour >= DOOR_LIMITS.hour || day >= DOOR_LIMITS.day) return 'over the limit'     // nothing is used up: it waits
   const row = {
-    request: name, act: asked && refusal === '' ? asked.act : 'refused', course_id: asked?.course ?? null, lesson_key: asked?.key ?? null, outcome: refusal === '' ? 'begun' : 'refused', said: refusal === '' ? null : refusal,
+    request: name, act: asked?.act ?? 'refused', course_id: asked?.course ?? null, lesson_key: asked?.key ?? null, outcome: asked ? 'begun' : 'refused', said: asked ? null : DOOR_WORDING.form,
     answer_sha: asked?.text ? await sha256(asked.text) : null, answer_chars: asked?.text ? asked.text.length : null,
   }
   const written = await db.from('adviser_acts').insert(row).select('id').single()
   if (written.error || !written.data) {
-    // The name stands already: an earlier run did it and could not write its answer. It is never done twice.
-    if (written.error && errorCode(written.error) === '23505') { await deps.write(name, { error: DOOR_WORDING.used }); return 'taken already' }
+    if (written.error && errorCode(written.error) === '23505') return stoodAlready(name, deps)
     reportServerError('adviser door act not written', written.error ?? new Error('no row'), { area: 'cron' })
     return 'not written'                                                  // not done; it waits for the next run
   }
-  if (asked === null || refusal !== '') { await deps.write(name, { outcome: 'refused', error: refusal }); return 'refused' }
+  if (asked === null) { await deps.write(name, { outcome: 'refused', error: DOOR_WORDING.form }); return 'refused' }
   const id = String((written.data as Row).id)
   let status = 500, body: Row = {}
   try {
@@ -110,7 +140,7 @@ async function oneRequest(name: string, deps: DoorDeps): Promise<string> {
   } catch (error) { reportServerError('adviser door act failed', error, { area: 'cron' }) }
   const problems = Array.isArray(body.problems) ? body.problems.filter((p): p is string => typeof p === 'string') : []
   const outcome = status >= 500 ? 'failed' : status >= 400 || problems.length > 0 ? 'refused' : 'done'
-  const said = (typeof body.error === 'string' ? body.error : problems[0] ?? (typeof body.state === 'string' ? body.state : '')).slice(0, 600)
+  const said = unquoted(typeof body.error === 'string' ? body.error : problems[0] ?? (typeof body.state === 'string' ? body.state : ''))
   const closed = await db.from('adviser_acts').update({ outcome, said: said === '' ? null : said }).eq('id', id)
   if (closed.error) reportServerError('adviser door outcome not written', closed.error, { area: 'cron', code: errorCode(closed.error) })
   await deps.write(name, { act: asked.act, outcome, status, body })

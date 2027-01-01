@@ -7,7 +7,8 @@ import { reportServerError } from '@/lib/report-error'
 export const dynamic = 'force-dynamic'
 // force-dynamic alone does NOT stop Next caching fetch() calls in route handlers. Do not remove.
 export const fetchCache = 'force-no-store'
-export const maxDuration = 60
+// A run begins no request after its first 90 seconds (lib/adviser-door/door.ts); one begun has the rest.
+export const maxDuration = 300
 
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET

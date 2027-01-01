@@ -5,7 +5,7 @@ const LAST = /<h2>Sources used<\/h2>[\s\S]*$/
 /** A source mark with the spaces before it, ordinary or non-breaking: " [s3]" (OW2). */
 const MARKS = /[ \u00a0]*\[s[1-9][0-9]?\]/g
 /** OW3: a mark that stands alone in bold or italics goes WITH them ("**[s3]**", "*[s1]*", the tags of the same): nothing is said there, so nothing is drawn, and no other asterisk or tag is touched. */
-const WRAPPED = /[ \u00a0]*(\*\*|\*|__|_)(?:[ \u00a0]*\[s[1-9][0-9]?\])+[ \u00a0]*\1/g
+const WRAPPED = /(?:[ \u00a0]+|(?<![^\s(]))(\*\*|\*|__|_)(?:[ \u00a0]*\[s[1-9][0-9]?\])+[ \u00a0]*\1/g
 const EMPTIED = /[ \u00a0]*<(strong|em|b|i)>\s*<\/\1>/g
 /**
  * A course lesson or a news item as its reader sees it (OW1, the owner's direction of 1 January 2027): our own finished text. The
