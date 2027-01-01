@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useFocusOnShow } from '@/lib/form-a11y'
 import { LINK_RETRY_HEADING, MANAGE_LINK_RETRY_TEXT, manageLinkStatus } from '@/lib/message-rules'
 
 interface ManagedJob {
@@ -54,6 +55,7 @@ export default function ManageListingClient({ token, isEthioTax }: { token: stri
   const [withdrawing, setWithdrawing] = useState(false)
   const [withdrawError, setWithdrawError] = useState<string | null>(null)
   const [withdrawn, setWithdrawn] = useState(false)
+  const heading = useFocusOnShow<HTMLHeadingElement>(!loading && (invalid || linkRetry))
 
   useEffect(() => {
     if (!token || !token.trim()) {
@@ -99,7 +101,7 @@ export default function ManageListingClient({ token, isEthioTax }: { token: stri
 
   if (loading) return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: '#f8fafc' }}>
-      <p style={{ color: brand, fontFamily: 'Georgia, serif', fontSize: 16 }}>Loading your listing...</p>
+      <h1 role="status" style={{ color: brand, fontFamily: 'Georgia, serif', fontSize: 16 }}>Loading your listing...</h1>
     </div>
   )
 
@@ -109,7 +111,7 @@ export default function ManageListingClient({ token, isEthioTax }: { token: stri
         <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6" style={{ background: '#fee2e2' }}>
           <svg className="w-8 h-8" fill="none" stroke="#ef4444" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
         </div>
-        <h2 className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>{LINK_RETRY_HEADING}</h2>
+        <h1 ref={heading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>{LINK_RETRY_HEADING}</h1>
         <p className="text-slate-500">{MANAGE_LINK_RETRY_TEXT}</p>
       </div>
     </div>
@@ -121,7 +123,7 @@ export default function ManageListingClient({ token, isEthioTax }: { token: stri
         <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6" style={{ background: '#fee2e2' }}>
           <svg className="w-8 h-8" fill="none" stroke="#ef4444" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" /></svg>
         </div>
-        <h2 className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>Invalid Link</h2>
+        <h1 ref={heading} tabIndex={-1} className="font-display text-2xl mb-3" style={{ color: '#dc2626' }}>Invalid Link</h1>
         <p className="text-slate-500 mb-4">This link is invalid or has expired.</p>
         <Link href="/jobs/listings" className="text-sm font-semibold underline" style={{ color: brand }}>Browse live jobs</Link>
       </div>

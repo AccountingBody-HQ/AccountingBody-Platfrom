@@ -1009,9 +1009,9 @@ describe.each([
 
   it('shows the try-again panel with the shared texts', () => {
     expect(source).toContain("if (status === 'linkRetry') return (")
-    expect(source).toContain('{LINK_RETRY_HEADING}</h2>')
+    expect(source).toContain('{LINK_RETRY_HEADING}</h1>')
     expect(source).toContain('{MANAGE_LINK_RETRY_TEXT}</p>')
-    expect(source).toContain('>Invalid Link</h2>')
+    expect(source).toContain('>Invalid Link</h1>')
   })
 })
 

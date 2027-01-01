@@ -15,11 +15,12 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Missing token or type" }, { status: 400 })
     }
 
+    // Only what the page draws is read: a link can be passed on, so it gives no name and no e-mail address.
     if (type === "candidate") {
       const lookup = checkRead(
         await supabase
           .from("job_seeker_registrations")
-          .select("reference_number, full_name, email, phone, location_city, location_country, linkedin_url, professional_role, qualification, years_experience, employment_status, salary_expectation, role_types, jurisdictions, languages, biography, platform, status")
+          .select("reference_number, phone, location_city, location_country, linkedin_url, employment_status, salary_expectation, role_types, jurisdictions, languages, biography")
           .eq("update_token", token)
           .eq("status", "active")
           .single(),
@@ -43,7 +44,7 @@ export async function GET(req: NextRequest) {
       const lookup = checkRead(
         await supabase
           .from("employer_briefs")
-          .select("reference_number, company_name, contact_name, contact_email, contact_phone, role_title, contract_type, location, salary_budget, start_date, jurisdiction, role_description, must_haves, nice_to_haves, platform, status")
+          .select("reference_number, company_name, contact_phone, role_title, contract_type, salary_budget, start_date, jurisdiction, role_description, must_haves, nice_to_haves")
           .eq("update_token", token)
           .in("status", ["pending", "reviewing"])
           .single(),

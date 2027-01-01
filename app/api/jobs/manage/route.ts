@@ -15,27 +15,15 @@ function getResend(): Resend {
   return new Resend(process.env.RESEND_API_KEY)
 }
 
-// Fields the employer-facing manage page has no business seeing — internal
-// admin/reconciliation/ranking data. Everything else on the row is safe to
-// return as-is (it's all data the employer themselves submitted).
-const INTERNAL_FIELDS = [
-  'admin_notes',
-  'stripe_payment_intent_id',
-  'stripe_session_id',
-  'dedup_hash',
-  'search_vector',
-  'raw_source_data',
-] as const
+// What the holder of the link is shown: the fields the page draws, and no other column of the row. A column added to the
+// table later stays inside until it is named here.
+const SHOWN_FIELDS = [
+  'id', 'title', 'company_name', 'location_text', 'employment_type', 'salary_text', 'qualifications_required',
+  'apply_method', 'status', 'rejection_reason', 'created_at', 'expires_at',
+] as const satisfies readonly (keyof Job)[]
 
-function toPublicJob(job: Job): Record<string, unknown> {
-  const publicJob: Record<string, unknown> = { ...job }
-  for (const field of INTERNAL_FIELDS) {
-    delete publicJob[field]
-  }
-  for (const key of Object.keys(publicJob)) {
-    if (key.startsWith('ai_')) delete publicJob[key]
-  }
-  return publicJob
+function toPublicJob(job: Job): Partial<Job> {
+  return Object.fromEntries(SHOWN_FIELDS.map(field => [field, job[field]]))
 }
 
 export async function GET(req: NextRequest) {
