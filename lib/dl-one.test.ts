@@ -600,6 +600,8 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       'migrations/0090_lesson_topics.sql',
       // 0091: the adviser's desk: the second switch of the door, the written checks, four names more in the record (release DS1).
       'migrations/0091_adviser_desk.sql',
+      // 0092: the adviser's recommendations to the owner, and five names more in the record (release DS2).
+      'migrations/0092_adviser_notes.sql',
     ])
   })
 

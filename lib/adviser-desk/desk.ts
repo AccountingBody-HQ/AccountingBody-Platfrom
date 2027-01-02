@@ -5,6 +5,9 @@
 //   read     what waits, as numbers and days; of a listing that waits also its title, its firm and its mark
 //   listing  one waiting listing, without the sender (lib/adviser-desk/listing.ts)
 //   advise   the check: eight points, a verdict and its reason, kept in public.adviser_advice and shown on the listing's card
+//   list, item   DS2: the open screens (lib/adviser-desk/areas.ts): fifty of an area, or one whole, by named columns
+//   totals       DS2: numbers of the screens that hold people, the recycle bin by kind, the settings by name
+//   note, notes  DS2: a recommendation left on the Command Centre (lib/adviser-desk/notes.ts), and how the earlier ones went
 //   approve  only while the owner's SECOND switch is on; only a listing that an employer sent, that waits, whose text is
 //            the one that was checked, whose newest check says "approve", and that the site's own stops let through;
 //            at most DESK_LIMITS.approvals within a day. Then the same steps as the owner's button.
@@ -14,7 +17,7 @@ import { waitingItems, type WaitingKind } from '@/lib/admin-waiting'
 import { contentWaiting, countsOf } from '@/lib/content-waiting'
 import { jobIndexNowUrl, queueIndexNow } from '@/lib/indexnow'
 import { withoutPeople } from '@/lib/job-strip'
-import { JOB_DECIDED_FROM, approveJob } from '@/lib/jobs'
+import { JOB_DECIDED_FROM, approveJob, getJobById, type Job } from '@/lib/jobs'
 import { getAllProviders } from '@/lib/providers'
 import { errorCode } from '@/lib/recycle-bin'
 import { reportServerError } from '@/lib/report-error'
@@ -22,7 +25,9 @@ import { keysEnding } from '@/lib/site-settings'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { tellEmployer } from '@/lib/tell-employer'
 import { WAITING_RECORDS, waitingCount, waitingSince } from '@/lib/waiting-counts'
-import { LISTING_COLUMNS, listingForDesk, listingMark, listingStops, ownNameFirm, type DeskRow } from './listing'
+import { DESK_AREA_NAMES, areaItem, areaList, deskTotals, type DeskArea } from './areas'
+import { LISTING_COLUMNS, firm, listingForDesk, listingMark, listingStops, ownNameFirm, type DeskRow } from './listing'
+import { NOTE_LIMITS, leaveNote, notesSoFar, openNotesCount } from './notes'
 import { CHECK_POINT_NAMES, DESK_WORDING as W, type CheckPoint } from './wording'
 
 export const DESK_LIMITS = { approvals: 5, listings: 50, reason: 1000, line: 300 } as const
@@ -92,7 +97,7 @@ async function read(): Promise<NextResponse> {
   const rows = (data ?? []) as unknown as DeskRow[], advice = await newestAdvice(rows.map(r => r.id))
   const listings = await Promise.all(rows.map(async r => {
     const mark = await listingMark(r), check = advice.get(r.id), held = ownNameFirm(r)
-    return { id: r.id, mark, cameAt: r.created_at, ...(held ? { held: W.held } : { title: withoutPeople(r.title, { name: r.employer_name, email: r.employer_email, phone: r.employer_phone }), company: r.company_name }), check: check ? { verdict: check.verdict, at: check.at, ofThisText: check.mark === mark } : null }
+    return { id: r.id, mark, cameAt: r.created_at, ...(held ? { held: W.held } : { title: withoutPeople(r.title, { name: r.employer_name, email: r.employer_email, phone: r.employer_phone }), company: firm(r.company_name) }), check: check ? { verdict: check.verdict, at: check.at, ofThisText: check.mark === mark } : null }
   }))
   return reply({ waiting: await waits(), listings, mayApprove: await mayApprove() })
 }
@@ -119,6 +124,9 @@ async function advise(body: Row): Promise<NextResponse> {
   if (verdict === 'approve' && lines.some(l => l.ok !== 'yes')) return no(409, W.notAllYes)
   const row = await listingOf(body.id), not = notForDesk(row)
   if (not || !row) return not ?? no(404, W.gone)
+  // Nor the sender's own name, which the site knows and the adviser does not.
+  const sender = { name: row.employer_name, email: row.employer_email, phone: row.employer_phone }
+  if (!ownNameFirm(row) && [reason, ...lines.map(l => l.line)].some(t => withoutPeople(t.split(row.company_name).join(' '), sender) !== t.split(row.company_name).join(' '))) return no(409, W.person)
   if (await listingMark(row) !== body.mark) return no(409, W.moved)
   const stops = listingStops(row)
   if (verdict === 'approve' && stops.length > 0) return reply({ error: W.stops, stops }, 409)
@@ -148,14 +156,40 @@ async function approve(body: Row): Promise<NextResponse> {
   const check = (await newestAdvice([row.id])).get(row.id)
   if (!check || check.mark !== body.mark || check.verdict !== 'approve' || check.checked.length === 0 || check.checked.some(l => l.ok !== 'yes')) return no(409, W.noAdvice)
   // From here the same steps as the owner's button; approveJob itself takes only a listing that still waits.
-  const job = await approveJob(row.id)
+  // DS2: both switches once more in the last moment; and when the answer of the write is lost, the listing itself says whether it is live.
+  if (!(await mayApprove())) return no(409, W.switchOff)
+  let job: Job | null
+  try { job = await approveJob(row.id) } catch (error) {
+    job = await getJobById(row.id)
+    if (job?.status !== 'active') throw error
+    reportServerError('admin desk approval answer lost', error, { area: 'admin' })
+  }
   if (!job) return no(409, W.decided)
   queueIndexNow([jobIndexNowUrl(job)])
   const told = await tellEmployer(job)
   return reply({ state: told.emailed ? 'approved, and the employer was told' : 'approved; the employer was not told', page: `/jobs/${job.slug}`, told: told.emailed, why: told.why ?? null })
 }
 
-const ACTIONS: Readonly<Record<string, (body: Row) => Promise<NextResponse>>> = { read: () => read(), listing, advise, approve }
+export const isArea = (v: unknown): v is DeskArea => DESK_AREA_NAMES.some(a => a === v)
+async function list(body: Row): Promise<NextResponse> {
+  if (!isArea(body.area) || typeof body.offset !== 'number' || typeof body.find !== 'string') return no(400, W.form)
+  return reply({ area: body.area, offset: body.offset, ...(await areaList(body.area, body.offset, body.find)) })
+}
+async function item(body: Row): Promise<NextResponse> {
+  if (!isArea(body.area)) return no(400, W.form)
+  const found = await areaItem(body.area, str(body.id))
+  return found ? reply({ area: body.area, item: found }) : no(404, W.noItem)
+}
+async function note(body: Row): Promise<NextResponse> {
+  const line = plain(str(body.line))
+  if (!isArea(body.area) || line.length < 10 || line.length > NOTE_LIMITS.line) return no(400, W.form)
+  if (withoutPeople(line) !== line) return no(409, W.person)
+  if (await openNotesCount() >= NOTE_LIMITS.open) return no(409, W.notesFull)
+  const found = await areaItem(body.area, str(body.id))
+  return found ? reply({ id: await leaveNote(body.area, found, line), state: 'the note stands on the Command Centre' }, 201) : no(404, W.noItem)
+}
+
+const ACTIONS: Readonly<Record<string, (body: Row) => Promise<NextResponse>>> = { read: () => read(), listing, advise, approve, list, item, note, totals: async () => reply(await deskTotals()), notes: async () => reply({ notes: await notesSoFar() }) }
 /** The one way in, for the adviser's door alone: it is no route, and no address leads here. */
 export async function deskForTheDoor(req: NextRequest): Promise<NextResponse> {
   try {

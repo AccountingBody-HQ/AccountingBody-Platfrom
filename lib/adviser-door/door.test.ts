@@ -60,7 +60,7 @@ describe('the door is closed until the owner opens it', () => {
 
 describe('the acts of the list and no other', () => {
   it('a request is one act of the list with exactly its own fields, each of its own form', () => {
-    expect(DOOR_ACTS).toEqual(['lessons.read', 'lessons.text', 'lessons.start', 'lessons.prompt', 'lessons.answer', 'lessons.correct', 'assessments.read', 'assessments.text', 'assessments.start', 'assessments.again', 'assessments.prompt', 'assessments.answer', 'quality.read', 'quality.part', 'quality.start', 'quality.prompt', 'quality.answer', 'news.read', 'news.text', 'news.prompt', 'news.save', 'news.edit', 'news.checkprompt', 'news.checksave', 'studio.plan', 'studio.list', 'studio.search', 'studio.lookup', 'studio.note', 'studio.news', 'studio.prompt', 'studio.check', 'studio.shelf', 'studio.keep', 'desk.read', 'desk.listing', 'desk.advise', 'desk.approve'])
+    expect(DOOR_ACTS).toEqual(['lessons.read', 'lessons.text', 'lessons.start', 'lessons.prompt', 'lessons.answer', 'lessons.correct', 'assessments.read', 'assessments.text', 'assessments.start', 'assessments.again', 'assessments.prompt', 'assessments.answer', 'quality.read', 'quality.part', 'quality.start', 'quality.prompt', 'quality.answer', 'news.read', 'news.text', 'news.prompt', 'news.save', 'news.edit', 'news.checkprompt', 'news.checksave', 'studio.plan', 'studio.list', 'studio.search', 'studio.lookup', 'studio.note', 'studio.news', 'studio.prompt', 'studio.check', 'studio.shelf', 'studio.keep', 'desk.read', 'desk.listing', 'desk.advise', 'desk.approve', 'desk.totals', 'desk.list', 'desk.item', 'desk.note', 'desk.notes'])
     const good = [{ act: 'lessons.read', course: C }, { act: 'lessons.start', course: C, key: 'l4' }, { act: 'lessons.prompt', course: C, job: JOB }, { act: 'lessons.answer', course: C, job: JOB, text: '{"x":1}' }]
     for (const g of good) expect(doorRequestOf(g)).not.toBeNull()
     const bad: unknown[] = [null, [], 'x', {}, { act: 'lessons.step', course: C, job: JOB }, { act: 'lessons.remove', course: C, key: 'l3' }, { act: 'lessons.clear', course: C }, { act: 'lessons.correct', course: C }, { act: 'lessons.cancel', course: C, job: JOB },
@@ -175,10 +175,10 @@ describe('the acts of the list and no other', () => {
     expect(withoutTeamAddress(body)).toEqual({ a: [{ href: '/[team]/content-studio?x=1' }], b: 'see https://x.test/[team].', c: 'an-invented-folder alone is a word' })
     put('s1', { act: 'studio.plan' }); answer = { status: 200, body }; await runDoor(deps()); expect(JSON.stringify(answers.s1)).not.toContain('/an-invented-folder'); expect(D.acts[0]).toMatchObject({ act: 'studio.plan', course_id: null, outcome: 'done', answer_chars: null }); vi.unstubAllEnvs()
   })
-  it('TD2: the record\'s own list of names (migration 0091, the last that made it) and the owner\'s words are those of the acts', () => {
-    const sql = readFileSync(join(process.cwd(), 'migrations/0091_adviser_desk.sql'), 'utf8'), list = sql.slice(sql.indexOf('CHECK (act IN ('), sql.indexOf('COMMENT ON TABLE public.adviser_acts'))
+  it('TD2: the record\'s own list of names (migration 0092, the last that made it) and the owner\'s words are those of the acts', () => {
+    const sql = readFileSync(join(process.cwd(), 'migrations/0092_adviser_notes.sql'), 'utf8'), list = sql.slice(sql.indexOf('CHECK (act IN ('), sql.indexOf('COMMENT ON TABLE public.adviser_acts'))
     expect([...list.matchAll(/'([a-z.]+)'/g)].map(m => m[1]).sort()).toEqual([...DOOR_ACTS, 'refused'].sort()); expect(Object.keys(DOOR_SCREEN.act).sort()).toEqual([...DOOR_ACTS, 'refused'].sort())
-    expect(sql).toContain("IF n <> 39 THEN"); expect(sql).not.toMatch(/GRANT[^;]*adviser_acts|POLICY|DELETE FROM|UPDATE public/)
+    expect(sql).toContain("IF n <> 44 THEN"); expect(sql).not.toMatch(/GRANT[^;]*adviser_acts|POLICY|DELETE FROM|UPDATE public/)
   })
   it('the lessons tool is asked with an action fixed by the act, built from the checked fields alone', async () => {
     const shown = async (r: unknown) => { const q = toolRequestOf(doorRequestOf(r)!).req; return [q.method, q.url, q.method === 'GET' ? null : await q.json()] }
@@ -188,7 +188,7 @@ describe('the acts of the list and no other', () => {
     expect(await shown({ act: 'lessons.answer', course: C, job: JOB, text: 'T' })).toEqual(['POST', 'http://door.invalid/lessons', { courseId: C, action: 'answer', job: JOB, text: 'T' }])
     // No word of the door's own code names an action that spends, writes over or deletes.
     const src = readFileSync(join(process.cwd(), 'lib/adviser-door/door.ts'), 'utf8').replace(/^\s*\/\/.*$/gm, '')
-    expect(src.match(/action: '[a-z]+'/g)).toEqual(['start', 'prompt', 'answer', 'correct', 'start', 'start', 'prompt', 'answer', 'part', 'start', 'prompt', 'answer', 'prompt', 'save', 'edit', 'search', 'find', 'keep', 'read', 'listing', 'advise', 'approve'].map(x => `action: '${x}'`)); expect(src.match(/.*(\bagain\s*:|\.again').*/g)?.map(l => l.trim())).toEqual(["'assessments.again': { tool: 'assessments', action: 'start', fields: ['key'], more: { again: true } },"]); expect(src).not.toMatch(/handle(Lessons|Assessments|Quality)\b|isAuthenticated/)
+    expect(src.match(/action: '[a-z]+'/g)).toEqual(['start', 'prompt', 'answer', 'correct', 'start', 'start', 'prompt', 'answer', 'part', 'start', 'prompt', 'answer', 'prompt', 'save', 'edit', 'search', 'find', 'keep', 'read', 'listing', 'advise', 'approve', 'totals', 'list', 'item', 'note', 'notes'].map(x => `action: '${x}'`)); expect(src.match(/.*(\bagain\s*:|\.again').*/g)?.map(l => l.trim())).toEqual(["'assessments.again': { tool: 'assessments', action: 'start', fields: ['key'], more: { again: true } },"]); expect(src).not.toMatch(/handle(Lessons|Assessments|Quality)\b|isAuthenticated/)
     // TD3: the desk is asked through newsDrafts alone, the way that holds it to drafts.
     expect(src.match(/handleNewsDesk/g)).toHaveLength(2); expect(src).toContain('desk: (r: NextRequest) => Promise<NextResponse> = handleNewsDesk)'); expect(src.match(/news: newsDrafts/g)).toHaveLength(1)
   })

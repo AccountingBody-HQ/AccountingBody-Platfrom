@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 type Row = Record<string, unknown>
 const D = vi.hoisted(() => ({
   door: { open: true, may_approve_jobs: true } as Record<string, unknown> | null, jobs: [] as Record<string, unknown>[], advice: [] as Record<string, unknown>[], acts: 1, fail: '' as string,
-  asked: [] as { table: string; columns: string; head: boolean }[], approved: [] as string[], told: [] as string[], queued: [] as unknown[], reports: [] as string[], counts: {} as Record<string, number>, mailed: true,
+  asked: [] as { table: string; columns: string; head: boolean }[], approved: [] as string[], told: [] as string[], queued: [] as unknown[], reports: [] as string[], counts: {} as Record<string, number>, mailed: true, lost: '' as string, shutAfter: 0, doorReads: 0,
 }))
 vi.mock('@/lib/report-error', () => ({ reportServerError: (name: string) => { D.reports.push(name) } }))
 vi.mock('@/lib/content-waiting', () => ({ contentWaiting: async () => ({}), countsOf: () => ({ courseSign: 1, coursePublish: 0, newsSign: null, newsPublish: 0, filmWatch: 0, shelfRead: 2 }) }))
@@ -15,7 +15,7 @@ vi.mock('@/lib/providers', () => ({ getAllProviders: async () => [{ health_statu
 vi.mock('@/lib/site-settings', () => ({ keysEnding: () => 0 }))
 vi.mock('@/lib/indexnow', () => ({ jobIndexNowUrl: (j: { slug: string }) => `u:${j.slug}`, queueIndexNow: (u: unknown) => { D.queued.push(u) } }))
 vi.mock('@/lib/tell-employer', () => ({ tellEmployer: async (j: { id: string }) => { D.told.push(j.id); return D.mailed ? { emailed: true, emailedAt: 'x' } : { emailed: false, emailedAt: null, why: 'refused' } } }))
-vi.mock('@/lib/jobs', () => ({ JOB_DECIDED_FROM: 'pending_approval', approveJob: async (id: string, notes?: string) => { D.approved.push(notes === undefined ? id : `${id} with notes`); const j = D.jobs.find(x => x.id === id && x.status === 'pending_approval'); if (!j) return null; j.status = 'active'; return j } }))
+vi.mock('@/lib/jobs', () => ({ JOB_DECIDED_FROM: 'pending_approval', getJobById: async (id: string) => D.jobs.find(x => x.id === id) ?? null, approveJob: async (id: string, notes?: string) => { D.approved.push(notes === undefined ? id : `${id} with notes`); if (D.lost === 'before') throw new Error('down'); const j = D.jobs.find(x => x.id === id && x.status === 'pending_approval'); if (!j) return null; j.status = 'active'; if (D.lost === 'after') throw new Error('no answer'); return j } }))
 vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => ({ from: (table: string) => {
   const where: ((r: Record<string, unknown>) => boolean)[] = []; let head = false, insert: Record<string, unknown> | null = null
   const rows = () => (table === 'jobs' ? D.jobs : table === 'adviser_advice' ? D.advice : []).filter(r => where.every(f => f(r)))
@@ -23,7 +23,7 @@ vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => ({ from: (tab
     if (D.fail === table) return { data: null, count: null, error: { code: '57014' } }
     if (insert) { const r = { id: `a${D.advice.length}`, at: `2027-01-02T0${D.advice.length}:00:00Z`, ...insert }; D.advice.push(r); return { data: r, error: null } }
     if (head) return { data: null, count: table === 'adviser_acts' ? D.acts : table === 'jobs' ? rows().length : D.counts[table] ?? 0, error: null }
-    if (table === 'adviser_door') return { data: D.door, error: null }
+    if (table === 'adviser_door') { D.doorReads += 1; return { data: D.shutAfter > 0 && D.doorReads > D.shutAfter ? { open: true, may_approve_jobs: false } : D.door, error: null } }
     const found = table === 'adviser_advice' ? [...rows()].sort((a, b) => (String(a.at) < String(b.at) ? 1 : -1)) : table === 'jobs' ? rows() : [{ created_at: '2026-12-30T08:00:00Z' }]
     return { data: one ? found[0] ?? null : found, error: null }
   }
@@ -64,7 +64,7 @@ const lines = (ok: 'yes' | 'no' | 'unsure' = 'yes') => CHECK_POINT_NAMES.map(poi
 const ask = async (body: Row) => { const res = await deskForTheDoor(new NextRequest('http://door.invalid/desk', { method: 'POST', body: JSON.stringify(body) })); return { status: res.status, body: await res.json() as Row } }
 const advise = async (more: Row = {}) => ask({ action: 'advise', id: ID, mark: await listingMark(D.jobs[0] as unknown as DeskRow), verdict: 'approve', reason: 'A real firm with this very post on its own site.', checked: lines(), ...more })
 const approve = async (more: Row = {}) => ask({ action: 'approve', id: ID, mark: await listingMark(D.jobs[0] as unknown as DeskRow), ...more })
-beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); Object.assign(D, { door: { open: true, may_approve_jobs: true }, jobs: [{ ...LISTING }], advice: [], acts: 1, fail: '', asked: [], approved: [], told: [], queued: [], reports: [], counts: {}, mailed: true }) })
+beforeEach(() => { vi.spyOn(console, 'error').mockImplementation(() => {}); Object.assign(D, { door: { open: true, may_approve_jobs: true }, jobs: [{ ...LISTING }], advice: [], acts: 1, fail: '', asked: [], approved: [], told: [], queued: [], reports: [], counts: {}, mailed: true, lost: '', shutAfter: 0, doorReads: 0 }) })
 
 describe('what may pass of the team\'s area: one list for every screen', () => {
   const at = join(process.cwd(), 'app', getAdminPath()), api = join(process.cwd(), 'app', 'api', getAdminPath())
@@ -86,8 +86,8 @@ describe('what may pass of the team\'s area: one list for every screen', () => {
     expect([...tools].sort()).toEqual(Object.keys(TOOL_SCREENS).sort())
     for (const screens of Object.values(TOOL_SCREENS)) for (const s of screens) expect([s, DESK_ACCESS[s]?.mark === 'open' || s === '']).toEqual([s, true])
   })
-  it('the desk has four acts and no other: nothing that refuses, closes, features, deletes, pays, writes to a person or turns a switch', () => {
-    expect(DOOR_ACTS.filter(a => a.startsWith('desk.'))).toEqual(['desk.read', 'desk.listing', 'desk.advise', 'desk.approve'])
+  it('the desk has these acts and no other: nothing that refuses, closes, features, deletes, pays, writes to a person or turns a switch', () => {
+    expect(DOOR_ACTS.filter(a => a.startsWith('desk.'))).toEqual(['desk.read', 'desk.listing', 'desk.advise', 'desk.approve', 'desk.totals', 'desk.list', 'desk.item', 'desk.note', 'desk.notes'])
     for (const act of ['reject', 'close', 'expire', 'feature', 'toggle_featured', 'update_notes', 'delete', 'remove', 'tell', 'pay', 'open', 'switch', 'person', 'constructor']) expect([act, doorRequestOf({ act: `desk.${act}`, id: ID, mark: 'a'.repeat(32) })]).toEqual([act, null])
   })
 })
@@ -136,6 +136,17 @@ describe('nothing of a person passes', () => {
     ]) expect(withoutPeople(given)).toBe(left)
     expect(withoutPeople('Ask Ferencz or abc@d.test', { name: 'Zoltan Ferencz', email: 'abc@d.test' })).toBe('Ask [removed] or [removed]')
     expect(withoutPeople('Abebe answers', { name: 'Abebe' })).toBe('[removed] answers')
+  })
+  it('DS2: what the reading of DS1 found: a profile as the place to apply, a name and a role in one breath, a name with a role behind it, a number in the firm\'s field', async () => {
+    for (const url of ['https://www.linkedin.com/in/hannah-brook', 'https://uk.linkedin.com/in/hannah-brook/', 'https://t.me/hannahbrook']) expect([url, (await listingForDesk(row({ application_url: url }))).apply]).toEqual([url, expect.objectContaining({ path: '[removed]' })])
+    const breath = { employer_name: 'Zoltan Ferencz HR Manager' }; expect(JSON.stringify(await listingForDesk(row({ ...breath, description: 'Zoltan leads the team. Ask ferencz. The HR Manager decides.' })))).not.toMatch(/zoltan|ferencz/i)
+    expect(String((await listingForDesk(row({ ...breath, description: 'The HR Manager decides.' }))).description)).toBe('The HR Manager decides.')
+    expect([ownNameFirm(row({ ...breath, company_name: 'Zoltan Ferencz Accounting', employer_company: '' })), ownNameFirm(row({ employer_name: 'Finance Director', company_name: 'Finance Books', employer_company: '' }))]).toEqual([true, false])
+    for (const [given, left] of [['Report to Jane Smith Finance Manager today', 'Report to [removed] Finance Manager today'], ['Report to Group Finance Director', 'Report to Group Finance Director'], ['Contact Jane Smith Accounting', 'Contact [removed] Accounting']]) expect(withoutPeople(given)).toBe(left)
+    expect(await listingForDesk(row({ company_name: 'Example Audit Ltd 0113 496 0000', employer_company: 'x@y.test' }))).toMatchObject({ company: 'Example Audit Ltd [removed]', companySaid: '[removed]' })
+  })
+  it('DS2: a check does not name the sender, whom only the site knows; the firm may be named', async () => {
+    expect((await advise({ reason: 'The site shows that Ferencz runs this firm.' })).body.error).toBe(W.person); expect((await advise({ reason: 'Example Audit Ltd stands on the public register.' })).status).toBe(201)
   })
   it('a written check holds no address, number or named person either', async () => {
     for (const reason of ['I rang 0113 496 0000 and they said yes.', 'The mail zoltan@example.test is theirs.', 'Ms Hannah Brook said it is real.']) expect(await advise({ reason })).toEqual({ status: 409, body: { error: W.person } })
@@ -214,6 +225,16 @@ describe('the one approval', () => {
     for (const [more, error] of [[{ source: 'reed' }, W.notEmployer], [{ status: 'expired' }, W.decided]] as [Row, string][]) { D.jobs = [{ ...LISTING, ...more }]; expect((await approve({ mark })).body.error).toBe(error) }
     D.jobs = [{ ...LISTING, employer_email: 'firm@gmail.com' }]; D.advice[0].mark = await listingMark(D.jobs[0] as unknown as DeskRow); expect((await approve()).body).toEqual({ error: W.stops, stops: [W.stopMailbox] }); expect(D.approved).toEqual([])
   })
+  it('DS2: the switch turned off in the last moment stops it', async () => { await advise(); D.shutAfter = 1; expect((await approve()).body.error).toBe(W.switchOff); expect([D.approved, D.told]).toEqual([[], []]) })
+  it('DS2: an answer that was lost after the write: the employer is told all the same; lost before it: nothing was done', async () => {
+    await advise(); D.lost = 'after'; expect((await approve()).body).toMatchObject({ told: true }); expect([D.told, D.reports]).toEqual([[ID], ['admin desk approval answer lost']])
+    D.jobs = [{ ...LISTING }]; D.told = []; D.lost = 'before'; expect((await approve()).status).toBe(500); expect([D.told, D.jobs[0].status]).toEqual([[], 'pending_approval'])
+  })
+  it('DS2: more private mailboxes are known, and a fee is seen in the lists too', () => {
+    for (const email of ['a@msn.com', 'a@me.com', 'a@yandex.com', 'a@pm.me', 'a@btinternet.com', 'a@yahoo.co.uk', 'a@sky.com', 'a@web.de']) expect([email, listingStops(row({ employer_email: email }))]).toEqual([email, [W.stopMailbox]])
+    for (const email of ['a@messenger.com', 'a@home.org', 'a@website.co.uk', 'a@acme.com', 'a@bluesky.com']) expect([email, listingStops(row({ employer_email: email }))]).toEqual([email, []])
+    expect(listingStops(row({ skills_required: ['IFRS', 'Pay a deposit before the start'] }))).toEqual([W.stopFee])
+  })
   it('five within a day; the sixth waits for the owner; a count that cannot be read approves nothing', async () => {
     await advise(); D.acts = DESK_LIMITS.approvals + 1; expect((await approve()).body.error).toBe(W.enough); D.fail = 'adviser_acts'; expect((await approve()).status).toBe(500); expect(D.approved).toEqual([])
     D.fail = ''; D.acts = DESK_LIMITS.approvals; expect((await approve()).status).toBe(200); expect(DESK_LIMITS.approvals).toBe(5)
@@ -226,9 +247,9 @@ describe('the one approval', () => {
 
 describe('migration 0091', () => {
   const sql = readFileSync(join(process.cwd(), 'migrations', '0091_adviser_desk.sql'), 'utf8'), code = sql.split('\n').filter(l => !l.trimStart().startsWith('--')).join('\n')
-  it('names every act of the door and "refused", and no other; the second switch starts off; a check is written once', () => {
+  it('names every act of the door up to DS1 and "refused", and no other; the second switch starts off; a check is written once', () => {
     const list = /adviser_acts_act CHECK \(act IN \(([\s\S]*?)\)\);/.exec(code)![1]
-    expect([...list.matchAll(/'([a-z.]+)'/g)].map(m => m[1]).sort()).toEqual([...DOOR_ACTS, 'refused'].sort())
+    expect([...list.matchAll(/'([a-z.]+)'/g)].map(m => m[1]).sort()).toEqual([...DOOR_ACTS.filter(a => !['desk.totals', 'desk.list', 'desk.item', 'desk.note', 'desk.notes'].includes(a)), 'refused'].sort())
     expect(code).toContain('ADD COLUMN may_approve_jobs boolean NOT NULL DEFAULT false'); expect(code).toContain('GRANT SELECT, INSERT ON TABLE public.adviser_advice TO service_role;'); expect(code).not.toMatch(/GRANT[^;]*(UPDATE|DELETE|ALL)|DROP TABLE|DROP COLUMN|TRUNCATE|\nDELETE|\nUPDATE/)
   })
 })
