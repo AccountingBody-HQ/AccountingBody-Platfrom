@@ -3,10 +3,11 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { TOPICS, keptTopics, readTopics, readersRule, topicsSaid, wants, type Topic } from './newsletter-topics'
-import { countConfirmed, issueHash, saveIssueDraft, sendIssueBatch, startIssue, testIssue } from './newsletter-send'
+import { ISSUE_DAY_ALLOWANCE, countConfirmed, issueHash, saveIssueDraft, sendIssueBatch, startIssue, testIssue } from './newsletter-send'
 import { NO_PAUSE, U, mailer, people, store, type Row } from './newsletter-testkit'
 import { signChoicesToken, signUnsubscribeToken, verifyChoicesToken, verifyUnsubscribeToken } from './newsletter-tokens'
 import { readChoices, saveChoices } from './newsletter-choices'
+import { unsubscribeByToken } from './newsletter-unsubscribe'
 import ChoicesForm from '@/app/newsletter/choices/ChoicesForm'
 
 vi.mock('./report-error', () => ({ reportServerError: () => {} }))
@@ -60,6 +61,14 @@ describe('an issue that covers some topics', () => {
     const many = people(30).map((p, i) => ({ ...p, topics: i === 27 ? ['news'] : ['jobs'] })), s = store({ newsletter_sends: [issue(['jobs'], { state: 'sending', total: 29, started_at: NOW.toISOString() })], email_subscribers: many as Row[] }), m = mailer(() => false, to => { if (to === 'p3@example.org') s.data.email_subscribers[27].topics = ['jobs'] })
     let step; do { step = await sendIssueBatch({ supabase: s.supabase, resend: m.resend, issue: s.data.newsletter_sends[0] as never, now: NOW, pause: NO_PAUSE }) } while (step.kind === 'more')
     expect([step.kind, m.sent.length, s.data.newsletter_sends[0].total]).toEqual(['done', 30, 30])
+  })
+  it('a list that ends with the last place of the day is at its end; one more reader and it waits for room', async () => {
+    const other = { issue_id: U + '0902', hour: '2027-01-02T04:00:00.000Z', sent: ISSUE_DAY_ALLOWANCE - 4 }
+    for (const [n, kind] of [[4, 'done'], [5, 'stopped']] as const) for (const topics of [['jobs'], null] as (Topic[] | null)[]) {
+      const s = store({ newsletter_sends: [issue(topics, { state: 'sending', total: n, started_at: NOW.toISOString() })], email_subscribers: people(n) as Row[], newsletter_send_hours: [other] }), m = mailer()
+      const step = await sendIssueBatch({ supabase: s.supabase, resend: m.resend, issue: s.data.newsletter_sends[0] as never, now: NOW, pause: NO_PAUSE })
+      expect([step.kind, m.sent.length, s.data.newsletter_sends[0].state]).toEqual([kind, 4, n === 4 ? 'sent' : 'sending'])
+    }
   })
   it('every e-mail carries its own link to choose, which is no link to leave; the test carries the bare page', async () => {
     const s = store({ newsletter_sends: [issue(null, { state: 'sending', total: 5, started_at: NOW.toISOString() })], email_subscribers: readers() }), m = mailer()
@@ -119,7 +128,12 @@ describe('the choice of a reader', () => {
     expect(/<input[^>]*value="jobs"[^>]*>/.exec(html)?.[0]).not.toContain('checked')
     expect(renderToStaticMarkup(<ChoicesForm token="t" kept={null} site="EthioTax" />).match(/checked=""/g)).toHaveLength(4)
   })
-  it('who signs up again begins with everything', () => {
-    expect(readFileSync('app/api/confirm-subscription/route.ts', 'utf8')).toContain('...(row.status === "subscribed" ? {} : { topics: null })'); expect(readFileSync('lib/newsletter-signup.ts', 'utf8')).not.toContain('topics')
+  it('leaving takes the choice along; one made while waiting for the confirmation is kept, by the sign-up and by the press', async () => {
+    const s = store({ email_subscribers: [{ ...people(1)[0], topics: ['news'] }] })
+    expect(await unsubscribeByToken(s.supabase, await signUnsubscribeToken({ id: U + '0001', platform: 'ab' }), NOW)).toEqual({ kind: 'done' })
+    expect(s.data.email_subscribers[0]).toMatchObject({ status: 'unsubscribed', topics: null })
+    s.data.email_subscribers[0].status = 'pending'; expect(await saveChoices(() => s.supabase, await own(), ['jobs'])).toEqual({ kind: 'saved', topics: ['jobs'] })
+    for (const file of ['app/api/confirm-subscription/route.ts', 'lib/newsletter-signup.ts']) expect(readFileSync(file, 'utf8')).not.toContain('topics')
+    expect(readFileSync('lib/newsletter-returns.ts', 'utf8')).toContain('unsubscribed_at: new Date().toISOString(), topics: null })')
   })
 })

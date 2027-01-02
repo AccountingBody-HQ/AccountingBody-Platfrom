@@ -603,6 +603,7 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       // 0092: the adviser's recommendations to the owner, and five names more in the record (release DS2).
       'migrations/0092_adviser_notes.sql',
       'migrations/0093_newsletter_topics.sql',
+      'migrations/0094_newsletter_timetable.sql',
     ])
   })
 

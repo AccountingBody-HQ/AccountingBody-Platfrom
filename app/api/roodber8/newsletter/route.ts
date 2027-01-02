@@ -5,10 +5,11 @@ import { mailDoor } from '@/lib/mail-door'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
-import { ISSUE_WORDS, countConfirmed, isIssueId, readIssue, saveIssueDraft, sendIssueBatch, startIssue, stopIssue, testIssue } from '@/lib/newsletter-send'
+import { ISSUE_WORDS, countConfirmed, isIssueId, planIssue, readIssue, saveIssueDraft, sendIssueBatch, startIssue, stopIssue, testIssue } from '@/lib/newsletter-send'
 import { readReturns, type MailList } from '@/lib/newsletter-returns'
 import { CAME_WORDS, cameWords } from '@/lib/newsletter-words'
 import { readTopics } from '@/lib/newsletter-topics'
+import { londonMoment } from '@/lib/london-time'
 import { weekJobsBlock } from '@/lib/newsletter-jobs'
 import { askIssueDraft, briefNotes, issuePrompt, readDraft, weekMaterial, type ReadDraft, type WeekMaterial } from '@/lib/newsletter-brief'
 
@@ -29,7 +30,7 @@ const readOf = (m: WeekMaterial) => Object.fromEntries(Object.entries(m).map(([k
 export async function POST(req: NextRequest) {
   if (!(await isAuthenticated(req))) return signedOutResponse()
   try {
-    const body = await req.json().catch(() => null) as { action?: unknown; id?: unknown; platform?: unknown; subject?: unknown; text?: unknown; topics?: unknown; skip?: unknown; at?: unknown; who?: unknown; again?: unknown; seen?: unknown; notes?: unknown; answer?: unknown } | null
+    const body = await req.json().catch(() => null) as { action?: unknown; id?: unknown; platform?: unknown; subject?: unknown; text?: unknown; topics?: unknown; skip?: unknown; at?: unknown; who?: unknown; again?: unknown; seen?: unknown; begin?: unknown; notes?: unknown; answer?: unknown } | null
     if (!body || typeof body.action !== 'string') return say(ISSUE_WORDS.badRequest, 400)
     const supabase = getServerSupabase('admin')
 
@@ -89,6 +90,17 @@ export async function POST(req: NextRequest) {
       if (result.kind === 'started') return NextResponse.json({ ok: true, total: result.total, now: result.now })
       if (result.kind === 'no-room') return say(ISSUE_WORDS.noRoom(result.back), 409)
       return result.kind === 'not-tested' ? say(ISSUE_WORDS.notTested, 409) : result.kind === 'words-moved' ? say(ISSUE_WORDS.wordsMoved, 409) : result.kind === 'nobody' ? say(ISSUE_WORDS.nobody, 409) : result.kind === 'another-running' ? say(ISSUE_WORDS.anotherRunning, 409) : say(ISSUE_WORDS.serverError, 500)
+    }
+
+    // MK2: a time for a tested issue (as typed: London), or none any more.
+    if (body.action === 'plan') {
+      if (typeof body.seen !== 'string' || !/^[0-9a-f]{32}$/.test(body.seen)) return say(ISSUE_WORDS.badRequest, 400)
+      const at = body.begin === null ? null : londonMoment(body.begin)
+      if (at === null && body.begin !== null) return say(ISSUE_WORDS.badTime, 400)
+      const result = await planIssue({ supabase, id, seen: body.seen, at })
+      if (result.kind === 'planned') return NextResponse.json({ ok: true, at: result.at })
+      if (result.kind === 'taken-back') return NextResponse.json({ ok: true, at: null })
+      return result.kind === 'bad-time' ? say(ISSUE_WORDS.badTime, 400) : result.kind === 'not-tested' ? say(ISSUE_WORDS.notTested, 409) : result.kind === 'words-moved' ? say(ISSUE_WORDS.wordsMoved, 409) : say(ISSUE_WORDS.serverError, 500)
     }
 
     if (body.action === 'batch') {

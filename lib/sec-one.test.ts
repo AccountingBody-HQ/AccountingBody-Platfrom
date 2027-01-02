@@ -330,7 +330,7 @@ describe('G6 nothing else changed', () => {
     // SC-4 (D714): one cron line added (the daily scholarship link check), re-pinned on purpose.
     // C1: the frame rule lets the press-to-play video player in.
     // P1Z: the header lets a page play the podcast's sound from our store (lib/podcast/pages.test.tsx); re-pinned on purpose.
-    ['vercel.json', 'eb740ae0dd7277c226ebca34bdfd795e05e390ddc92f6eb236ffb6d65bcaf8b6'],
+    ['vercel.json', '37d62ce299ee8d7bae1a24cf37a0fb669ef877aeb7b0f6c61d9aa45ce0fc3fb8'],
     // B2 (D320): two redirects for the one course with a new address; Search Console fix (D409): five old practice-set addresses;
     // BM-1 (D699, D700): two build memory settings (lib/bm-one.test.ts).
     ['next.config.mjs', 'db1f76fa432bc256f48f26a8f5fca9b10f7a4325fd7534b3d470e87ff1299553'],

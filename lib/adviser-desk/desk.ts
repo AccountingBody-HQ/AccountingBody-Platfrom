@@ -89,7 +89,7 @@ async function waits(): Promise<{ what: string; count: number | null; since: str
   const days = Object.fromEntries(records.map(([k, , day]) => [k, day])) as Partial<Record<WaitingKind, string | null>>
   return (Object.keys(counts) as WaitingKind[]).filter(k => counts[k] !== 0).map(k => ({ what: waitingItems({ ...NOTHING, [k]: counts[k] }, '')[0].label, count: counts[k], since: days[k] ?? null }))
 }
-const NOTHING = { helpAb: 0, helpEt: 0, contactAb: 0, contactEt: 0, briefs: 0, candidates: 0, firms: 0, firmsReview: 0, jobs: 0, untoldCandidates: 0, untoldFirms: 0, untoldJobs: 0, scholarships: 0, courseSign: 0, coursePublish: 0, newsSign: 0, newsPublish: 0, shelfRead: 0, filmWatch: 0, keysEnding: 0, providersDown: 0 } satisfies Record<WaitingKind, number>
+const NOTHING = { helpAb: 0, helpEt: 0, contactAb: 0, contactEt: 0, briefs: 0, candidates: 0, firms: 0, firmsReview: 0, jobs: 0, untoldCandidates: 0, untoldFirms: 0, untoldJobs: 0, sendAsks: 0, scholarships: 0, courseSign: 0, coursePublish: 0, newsSign: 0, newsPublish: 0, shelfRead: 0, filmWatch: 0, keysEnding: 0, providersDown: 0 } satisfies Record<WaitingKind, number>
 
 async function read(): Promise<NextResponse> {
   const { data, error } = await db().from('jobs').select(LISTING_COLUMNS).eq('source', 'employer').eq('status', JOB_DECIDED_FROM).order('created_at', { ascending: true }).order('id').limit(DESK_LIMITS.listings)

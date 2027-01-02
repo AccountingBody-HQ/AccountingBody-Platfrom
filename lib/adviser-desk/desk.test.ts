@@ -29,6 +29,7 @@ vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => ({ from: (tab
   }
   const q: Record<string, unknown> = {
     select: (columns: string, o?: { head?: boolean }) => { D.asked.push({ table, columns, head: o?.head === true }); head = o?.head === true; return q }, insert: (r: Record<string, unknown>) => { insert = r; return q },
+    lt: () => q,
     eq: (c: string, v: unknown) => { if (['jobs', 'adviser_advice'].includes(table)) where.push(r => r[c] === v); return q }, neq: (c: string, v: unknown) => { if (table === 'jobs') where.push(r => r[c] !== v); return q },
     in: (c: string, v: unknown[]) => { if (['jobs', 'adviser_advice'].includes(table)) where.push(r => v.includes(r[c])); return q },
     maybeSingle: async () => answer(true), single: async () => answer(true), then: (ok: (v: unknown) => unknown, no: (e: unknown) => unknown) => Promise.resolve(answer(false)).then(ok, no),
@@ -115,7 +116,7 @@ describe('nothing of a person passes', () => {
     expect((all.body.waiting as Row[]).some(w => w.count === 0)).toBe(false)
     expect(all.body).toMatchObject({ mayApprove: true, listings: [{ id: ID, title: 'Senior Auditor', company: 'Example Audit Ltd', check: null }] })
     for (const a of D.asked.filter(x => (PEOPLE_TABLES as readonly string[]).includes(x.table))) expect([a.table, a.head || a.columns === 'created_at']).toEqual([a.table, true])
-    expect(Object.values(WAITING_TABLE).filter(t => !['jobs', 'scholarships'].includes(t)).every(t => (PEOPLE_TABLES as readonly string[]).includes(t))).toBe(true)
+    expect(Object.values(WAITING_TABLE).filter(t => !['jobs', 'scholarships', 'newsletter_sends'].includes(t)).every(t => (PEOPLE_TABLES as readonly string[]).includes(t))).toBe(true)
   })
   it('a number that cannot be read is said to be unknown, never nothing', async () => {
     D.fail = 'help_requests'; const all = await ask({ action: 'read' })

@@ -33,10 +33,10 @@ describe('the newsletter screen', () => {
   it('NL6: says over how many days an issue will go, when the 24 hours are full, with one subscriber, and when the numbers could not be read', () => {
     // 127 with nothing gone: 80 now, the other 47 in one more day.
     const big = show({ confirmed: { ab: 127, et: 0 } })
-    expect(big).toContain('This issue will go out over 2 days: 80 now, the rest when room returns (you press &quot;Go on&quot; then).')
+    expect(big).toContain('This issue will go out over 2 days: 80 now, the rest by itself when room returns.')
     expect(button(big, 'Send to the subscribers')).toContain('disabled=""')   // not tested yet
     // 300 with 30 gone: 50 now, then 250 at 80 a day: four more days.
-    expect(show({ confirmed: { ab: 300, et: 0 }, sentToday: 30 })).toContain('This issue will go out over 5 days: 50 now, the rest when room returns')
+    expect(show({ confirmed: { ab: 300, et: 0 }, sentToday: 30 })).toContain('This issue will go out over 5 days: 50 now, the rest by itself when room returns')
     // It fits: nothing is said. One below the room, and exactly the room.
     for (const props of [{ confirmed: { ab: ISSUE_DAY_ALLOWANCE - 5, et: 0 }, sentToday: 5 }, { confirmed: { ab: ISSUE_DAY_ALLOWANCE, et: 0 }, sentToday: 0 }]) expect(show(props)).not.toMatch(/will go out over|are full|fits on no day|does not fit/)
     expect(show({ confirmed: { ab: ISSUE_DAY_ALLOWANCE - 4, et: 0 }, sentToday: 5 })).toContain('This issue will go out over 2 days: 75 now')
@@ -146,7 +146,7 @@ describe('the newsletter screen', () => {
     // The loop of batches ends at its next answer once a stop was asked, and says nothing over the stop's own words.
     expect(screen).toContain('if (stopAsked.current) return')
     // After the end of a send, and after a stop, the form is a new issue.
-    expect(screen).toContain("const fresh = () => { setId(null); setHash(null); setTested(false); setSubject(''); setText(''); setTicked([...TOPICS]) }")
+    expect(screen).toContain("const fresh = () => { setId(null); setHash(null); setTested(false); setSubject(''); setText(''); setTicked([...TOPICS]); setBegin(null); setField('') }")
     // The send names the words on this screen; the step over names how many were done.
     expect(screen).toContain("post({ action: 'start', id, seen: hash })")
     expect(screen).toContain("...(first ? { at: now.sent + now.failed, ...(of.who ? { who: of.who } : {}) } : {})")
@@ -165,7 +165,7 @@ describe('the newsletter screen', () => {
     const other = { id: '22222222-2222-4222-8222-222222222222', platform: 'et' as const, subject: 'EthioTax, waiting', total: 100, sent: 80 }
     // A waiting send is shown: the way to the form, and the other send by its name with its link.
     const one = show({ running: { id: '11111111-1111-4111-8111-111111111111', platform: 'ab', subject: 'A, waiting', total: 127, sent: 80, failed: 0 }, waiting: [other] })
-    expect(one).toContain('This send waits until you press a button; nothing goes on by itself. <a href="?write=1"')
+    expect(one).toContain('This send goes on by itself within half an hour, as soon as it can; “Go on” does it now. <a href="?write=1"')
     expect(one).toContain('>Write another issue</a> (one send per site at a time).')
     expect(one).toContain('Also under way: “EthioTax, waiting” to EthioTax, 80 of 100 sent. <a href="?send=22222222-2222-4222-8222-222222222222"')
     // The form is shown (the team asked to write): the sends under way are named above it, and the form is all there.
@@ -195,26 +195,26 @@ describe('the newsletter screen', () => {
     expect(askToSend('This week', 1234, 'et')).toBe('Send "This week" to 1,234 confirmed subscribers of EthioTax?\n\nAn e-mail that has gone cannot be taken back; the send can be stopped while it runs, with the button "Stop this send".')
     expect(askToSend('S', 1, 'ab')).toContain('to 1 confirmed subscriber of AccountingBody?')
     // NL6: when not all fit the 24 hours, the question says how many go now and that the others wait for a press.
-    expect(askToSend('S', 127, 'ab', 80)).toBe('Send "S" to 127 confirmed subscribers of AccountingBody?\n\n80 go now; the other 47 when the 24 hours have room again (you press "Go on" then).\n\nAn e-mail that has gone cannot be taken back; the send can be stopped while it runs, with the button "Stop this send".')
+    expect(askToSend('S', 127, 'ab', 80)).toBe('Send "S" to 127 confirmed subscribers of AccountingBody?\n\n80 go now; the other 47 when the 24 hours have room again (the send goes on by itself).\n\nAn e-mail that has gone cannot be taken back; the send can be stopped while it runs, with the button "Stop this send".')
     for (const first of [127, 500, null]) expect(askToSend('S', 127, 'ab', first)).not.toContain('go now')
     expect(SITE_NAMES).toEqual({ ab: 'AccountingBody', et: 'EthioTax' })
     expect(STATE_WORDS).toEqual({ draft: 'Draft', tested: 'Tested, not sent', sending: 'Being sent', sent: 'Sent' })
   })
   it('a stopped send is explained by its reason, and only a refused address is offered to be stepped over', () => {
-    expect(stopWords('refused', 20, 60)).toBe('The mail service did not take the next address. 20 of 60 have gone. "Go on" tries that address again; "Step over this address" leaves it out.')
+    expect(stopWords('refused', 20, 60)).toBe('The mail service did not take the next address. 20 of 60 have gone. "Go on" tries that address again; "Step over this address" leaves it out. Left alone, it is stepped over by itself within half an hour.')
     expect(stopWords('link', 1, 2)).toContain('The unsubscribe link of the next address could not be made, so nothing was sent to it. 1 of 2 have gone.')
-    expect(stopWords('elsewhere', 1, 2)).toBe('This send has moved on outside this window: it is being run from another window or by a colleague, or it was stopped. 1 of 2 have gone. "Open it as it stands now" shows where it is.')
+    expect(stopWords('elsewhere', 1, 2)).toBe('This send has moved on outside this window: it is being run from another window, by a colleague or by the timetable, or it was stopped. 1 of 2 have gone. "Open it as it stands now" shows where it is.')
     // NL6: a send that waits for room says what went, what waits, when room begins to return, and that nobody gets it twice.
-    expect(stopWords('day', 80, 127, '2027-01-01T06:00:00.000Z')).toBe(`80 of 127 have gone. 47 wait: we send at most ${ISSUE_DAY_ALLOWANCE} newsletter e-mails in any 24 hours (the mail service's free plan). Room begins to return about Fri 1 Jan, 06:00 (London). Come back then and press "Go on": nobody gets it twice.`)
+    expect(stopWords('day', 80, 127, '2027-01-01T06:00:00.000Z')).toBe(`80 of 127 have gone. 47 wait: we send at most ${ISSUE_DAY_ALLOWANCE} newsletter e-mails in any 24 hours (the mail service's free plan). Room begins to return about Fri 1 Jan, 06:00 (London), and the send goes on by itself; nobody gets it twice.`)
     expect(stopWords('day', 1, 2)).toContain('1 of 2 have gone. 1 waits: we send at most')
-    expect(stopWords('day', 1, 2, null)).toContain('Try again in an hour.')
+    expect(stopWords('day', 1, 2, null)).toContain('The send goes on by itself; nobody gets it twice.')
     // A summer's time is London's, not UTC's.
     expect(londonTime('2027-07-01T06:00:00.000Z')).toBe('Thu 1 Jul, 07:00 (London)')
     for (const why of ['link', 'elsewhere', 'day', 'quota', 'month', 'unclear', 'busy', 'key', null] as const) expect(stopWords(why, 1, 2)).not.toContain('Step over')
     // NL7: no clear answer of the mail service: nobody is blamed, and what is safe is said; the service's own day is not our rule of 80.
     expect(stopWords('unclear', 79, 100)).toBe('79 of 100 have gone. The mail service gave no clear answer for the next address, so it may or may not have got the issue. "Go on" tries it again. Within 20 hours of the first try that is safe, because the mail service sends one e-mail only once in 24 hours; later you are asked first.')
     expect(stopWords('unclear', 79, 100)).not.toMatch(/did not take/)
-    expect(stopWords('quota', 40, 100, null, 2)).toBe('40 of 100 have gone. 58 wait: the mail service\'s free plan has no e-mail left for today (it counts every e-mail of both sites, not the newsletter alone). Try again in a few hours or tomorrow and press "Go on": nobody gets it twice.')
+    expect(stopWords('quota', 40, 100, null, 2)).toBe('40 of 100 have gone. 58 wait: the mail service\'s free plan has no e-mail left for today (it counts every e-mail of both sites, not the newsletter alone). It goes on by itself when there is room; nobody gets it twice.')
     expect(stopWords('quota', 40, 100)).not.toMatch(/at most 80|Room begins/)
     // NL8: two noes that say nothing about the address: no step over, and what to do next.
     expect(stopWords('busy', 40, 100)).toBe('40 of 100 have gone. The mail service had too many requests at that moment (both sites\' other e-mails count too), also after two more tries. Nothing went to the next address this time. Press "Go on" in a minute.')
@@ -222,7 +222,7 @@ describe('the newsletter screen', () => {
     const screen = readFileSync('components/roodber8/NewsletterIssue.tsx', 'utf8')
     expect(screen).toContain("{(send.why === 'refused' || send.why === 'unsure') && <button type=\"button\" onClick={() => goOn(true)}")
     // NL6: the mail service's month; an address that may or may not have got it; those stepped over do not wait.
-    expect(stopWords('month', 40, 100)).toBe('40 of 100 have gone. 60 wait: the mail service\'s free plan has no e-mail left for this month (it counts every e-mail of both sites). Nothing more can go until its month begins anew or the plan is changed. Press "Go on" then: nobody gets it twice.')
+    expect(stopWords('month', 40, 100)).toBe('40 of 100 have gone. 60 wait: the mail service\'s free plan has no e-mail left for this month (it counts every e-mail of both sites). Nothing more can go until its month begins anew or the plan is changed. It goes on by itself then; nobody gets it twice.')
     expect(stopWords('unsure', 79, 100)).toBe('79 of 100 have gone. One address may or may not have got this issue: its e-mail was on its way more than 20 hours ago, and whether it went is not known. "Send to it again" sends it once more (that address may then get the issue twice); "Step over this address" leaves it out (it may then never get it). Every other address is safe either way.')
     expect(stopWords('day', 80, 100, null, 3)).toContain('80 of 100 have gone. 17 wait: we send at most')
     expect(stopWords('day', 99, 100, null, 0)).toContain('1 waits:')

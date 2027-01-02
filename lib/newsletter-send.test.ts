@@ -155,8 +155,7 @@ describe('a batch', () => {
   })
   it('one who unsubscribes after the list was read gets nothing and is not counted as stepped over', async () => {
     const w = world(people(3)), m = mailer(() => false, to => { if (to === 'p1@example.org') w.data.email_subscribers[1].status = 'unsubscribed' })
-    // The number fixed at the start is not reached, so the send asks once more, finds the list at its end, and ends.
-    expect(await run(w, m.resend)).toEqual({ kind: 'more', sent: 2, failed: 0 })
+    // The number fixed at the start is not reached, but nobody stands behind this batch (MK2): the list is at its end.
     expect(await run(w, m.resend)).toEqual({ kind: 'done', sent: 2, failed: 0 })
     expect(m.sent.map(e => e.to)).toEqual(['p1@example.org', 'p3@example.org'])
     expect(row(w)).toMatchObject({ state: 'sent', sent: 2, failed: 0, cursor: U + '0003' })
@@ -354,7 +353,7 @@ describe('a batch', () => {
     // A mark with no time counts as old: the team is asked.
     expect(await run(world(people(2), { pending_id: U + '0001', pending_at: null }), mailer().resend)).toEqual({ kind: 'stopped', why: 'unsure', sent: 0, failed: 0, who: U + '0001' })
     // The mark is read with the issue's row.
-    expect(ISSUE_COLUMNS.split(', ').slice(-3, -1)).toEqual(['pending_id', 'pending_at'])
+    expect(ISSUE_COLUMNS.split(', ').slice(-5, -3)).toEqual(['pending_id', 'pending_at'])
     // When the line to the mail service broke, nobody knows whether the e-mail went: the mark stays.
     const broke = world(people(2))
     expect(await run(broke, { emails: { send: async () => { throw new Error('down') } } })).toEqual({ kind: 'stopped', why: 'unclear', sent: 0, failed: 0 })

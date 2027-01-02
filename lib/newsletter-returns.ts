@@ -94,7 +94,7 @@ export async function readReturns({ supabase, list, since, issue, deadline = Inf
     const state = newest.complained > agreed ? 'complained' : bounced > agreed ? 'bounced' : null
     if (state === null) continue
     if (late()) { whole = false; break rows }
-    const { data, error: unwritten } = await supabase.from('email_subscribers').update({ status: state, unsubscribed_at: new Date().toISOString() }).eq('id', row.id).eq('status', 'subscribed').select('id')
+    const { data, error: unwritten } = await supabase.from('email_subscribers').update({ status: state, unsubscribed_at: new Date().toISOString(), topics: null }).eq('id', row.id).eq('status', 'subscribed').select('id')
     if (unwritten) { console.error('newsletter returns: row not written', errorCode(unwritten)); reportServerError('admin newsletter returns row not written', unwritten, { area: 'admin' }); return { kind: 'database' } }
     off[state] += (data ?? []).length
   }
