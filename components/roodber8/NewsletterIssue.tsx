@@ -1,15 +1,16 @@
 'use client'
 // W2-1 (D354): writing one issue of the newsletter, testing it and sending it. Every step is the route's; this screen keeps the
 // words, asks before anything goes out to subscribers, and says after each step what happened.
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { adminCall } from '@/lib/admin-fetch'
 import { ISSUE_DAY_ALLOWANCE, ISSUE_SUBJECT_MOST, ISSUE_TEXT_MOST, SITE_NAMES, issueParts } from '@/lib/newsletter-words'
+import { TOPICS, TOPIC_WORDS, topicsSaid, type Topic } from '@/lib/newsletter-topics'
 
 type Site = keyof typeof SITE_NAMES
 export type Running = { id: string; platform: Site; subject: string; total: number; sent: number; failed: number }
 /** A draft that the team opens again from the list. */
-export type Opened = { id: string; platform: Site; subject: string; text: string; tested: boolean; hash: string }
+export type Opened = { id: string; platform: Site; subject: string; text: string; tested: boolean; hash: string; /** MK1: what it covers; empty: everything */ topics?: Topic[] | null }
 type Why = 'refused' | 'link' | 'elsewhere' | 'day' | 'quota' | 'month' | 'unsure' | 'unclear' | 'busy' | 'key' | null
 /** A send that waits or runs, other than the one shown: named with a link to it. */
 export type Waiting = { id: string; platform: Site; subject: string; total: number; sent: number }
@@ -48,8 +49,8 @@ const FIELD = { background: '#111827', border: '1px solid #1f2937', color: '#fff
 const ROUTE = '/api/roodber8/newsletter'
 
 /** `first`: how many fit the 24 hours' room now, when that is fewer than all. */
-export const askToSend = (subject: string, total: number, site: Site, first: number | null = null): string =>
-  `Send "${subject}" to ${total.toLocaleString('en-GB')} confirmed ${total === 1 ? 'subscriber' : 'subscribers'} of ${SITE_NAMES[site]}?${first !== null && first < total ? `\n\n${first.toLocaleString('en-GB')} go now; the other ${(total - first).toLocaleString('en-GB')} when the 24 hours have room again (you press "Go on" then).` : ''}\n\nAn e-mail that has gone cannot be taken back; the send can be stopped while it runs, with the button "Stop this send".`
+export const askToSend = (subject: string, total: number, site: Site, first: number | null = null, topics: Topic[] | null = null): string =>
+  `Send "${subject}" to ${total.toLocaleString('en-GB')} confirmed ${total === 1 ? 'subscriber' : 'subscribers'} of ${SITE_NAMES[site]}${topics === null ? '' : ` (who want ${topicsSaid(topics)}, or never chose)`}?${first !== null && first < total ? `\n\n${first.toLocaleString('en-GB')} go now; the other ${(total - first).toLocaleString('en-GB')} when the 24 hours have room again (you press "Go on" then).` : ''}\n\nAn e-mail that has gone cannot be taken back; the send can be stopped while it runs, with the button "Stop this send".`
 
 /** NL5: what the screen says of the week's material that a prompt was made from: numbers only. */
 export const readWords = (read: Record<string, number | null>): string =>
@@ -81,9 +82,24 @@ export default function NewsletterIssue({ confirmed, pressed, stated, unproven, 
   const stopping = useRef(false)
   const [halting, setHalting] = useState(false)
 
+  // MK1: what the issue covers. Everything ticked is every reader, whose number the page knows; for fewer, the route counts.
+  const [ticked, setTicked] = useState<Topic[]>(opened?.topics ?? [...TOPICS])
+  const covers = ticked.length === TOPICS.length ? null : TOPICS.filter(topic => ticked.includes(topic))
+  const ask = covers === null || covers.length === 0 ? null : `${site} ${covers.join(' ')}`
+  const [counted, setCounted] = useState<{ ask: string; n: number | null } | null>(null)
+  useEffect(() => {
+    if (ask === null) return
+    let stale = false
+    const [platform, ...topics] = ask.split(' ')
+    void adminCall(ROUTE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'count', platform, topics }) })
+      .then(async res => { const d = res.ok ? ((await res.json()) as { count?: unknown }) : null; if (!stale) setCounted({ ask, n: typeof d?.count === 'number' ? d.count : null }) })
+    return () => { stale = true }
+  }, [ask])
+  const counting = ask !== null && counted?.ask !== ask
+
   const post = (body: Record<string, unknown>) => adminCall(ROUTE, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   const changed = () => { setTested(false); setSaid(null) }
-  const total = confirmed[site]
+  const total = covers === null ? confirmed[site] : covers.length === 0 ? 0 : counting ? null : counted?.n ?? null
   // NL6: an issue of any size may begin while the 24 hours have room for one e-mail; what does not fit waits for room.
   const free = sentToday === null ? null : Math.max(ISSUE_DAY_ALLOWANCE - sentToday, 0)
   const room = free === null || total === null ? null : total > 0 && free > 0
@@ -97,7 +113,7 @@ export default function NewsletterIssue({ confirmed, pressed, stated, unproven, 
 
   /** Keeps the words and gives the issue's id; null when they were not kept (the reason is on the screen). */
   async function keep(): Promise<string | null> {
-    const res = await post({ action: 'save', id, platform: site, subject, text })
+    const res = await post({ action: 'save', id, platform: site, subject, text, topics: ticked })
     if (!res.ok) { setSaid({ words: res.error ?? 'The words were not kept.', bad: true }); return null }
     const d = (await res.json()) as { id?: unknown; hash?: unknown }
     const kept = String(d.id ?? '')
@@ -174,10 +190,10 @@ export default function NewsletterIssue({ confirmed, pressed, stated, unproven, 
   }
 
   /** After a send has ended, the form is a new issue: the id of the one that went is not kept. */
-  const fresh = () => { setId(null); setHash(null); setTested(false); setSubject(''); setText('') }
+  const fresh = () => { setId(null); setHash(null); setTested(false); setSubject(''); setText(''); setTicked([...TOPICS]) }
 
   const start = () => step(async () => {
-    if (!id || !hash || !tested || total === null || !window.confirm(askToSend(subject.trim(), total, site, free))) return
+    if (!id || !hash || !tested || total === null || !window.confirm(askToSend(subject.trim(), total, site, free, covers))) return
     stopAsked.current = false
     const res = await post({ action: 'start', id, seen: hash })
     if (!res.ok) { setSaid({ words: res.error ?? 'The sending did not begin.', bad: true }); return }
@@ -283,10 +299,20 @@ export default function NewsletterIssue({ confirmed, pressed, stated, unproven, 
             <p id="issue-rules" className="text-xs" style={{ color: '#8a98b3' }}>
               Plain words. An empty line begins a new paragraph. A line that holds only an address of one of our two sites becomes a button. Write what is true today: no promise of a result and no advice to one person. The unsubscribe link is added to every e-mail by itself.
             </p>
-            <p className="text-sm" style={{ color: room === false ? '#f87171' : '#8a98b3' }}>
-              {total === null || sentToday === null
+            <fieldset className="rounded-xl border p-4 flex flex-col gap-2" style={{ borderColor: '#1f2937' }}>
+              <legend className="text-sm font-bold text-white px-1">What this issue covers</legend>
+              {TOPICS.map(topic => (
+                <label key={topic} className="text-sm text-white flex items-start gap-2">
+                  <input type="checkbox" checked={ticked.includes(topic)} disabled={busy} onChange={() => { setTicked(now => (now.includes(topic) ? now.filter(t => t !== topic) : [...now, topic])); changed() }} className="mt-1 h-4 w-4" />
+                  <span>{TOPIC_WORDS[topic].name} <span style={{ color: '#8a98b3' }}>({TOPIC_WORDS[topic].more})</span></span>
+                </label>
+              ))}
+              <p className="text-xs" style={{ color: '#8a98b3' }}>Everything ticked: every reader gets it. Otherwise it goes to the readers who want one of the ticked things, and to all who never chose.</p>
+            </fieldset>
+            <p className="text-sm" role="status" style={{ color: room === false && !counting ? '#f87171' : '#8a98b3' }}>
+              {covers?.length === 0 ? 'Tick at least one thing that this issue covers.' : counting ? 'Counting the readers…' : total === null || sentToday === null
                 ? 'The number of confirmed subscribers could not be read just now. Load the page again before you send.'
-                : `${total.toLocaleString('en-GB')} confirmed ${total === 1 ? 'subscriber' : 'subscribers'} of ${SITE_NAMES[site]}${by === null || by === undefined || word === null || word === undefined ? '' : ` (${by.toLocaleString('en-GB')} by the button of the confirmation page, ${Math.max(total - by - word, 0).toLocaleString('en-GB')} by the confirmation e-mail, ${word.toLocaleString('en-GB')} by the owner's statement of 31 Dec 2026)`}.${left ? ` ${left.toLocaleString('en-GB')} more ${left === 1 ? 'address says' : 'addresses say'} "subscribed" with no recorded confirmation and ${left === 1 ? 'is' : 'are'} not written to.` : ''} ${sentToday.toLocaleString('en-GB')} newsletter e-mails are counted for the last 24 hours; we send at most ${ISSUE_DAY_ALLOWANCE} in a day.${total > 0 && free !== null && free <= 0 ? ' The 24 hours are full: nothing can go now.' : total > 0 && free !== null && total > free ? ` This issue will go out over ${Math.ceil((total - free) / ISSUE_DAY_ALLOWANCE) + 1} days: ${free.toLocaleString('en-GB')} now, the rest when room returns (you press "Go on" then).` : ''}`}
+                : `${total.toLocaleString('en-GB')} confirmed ${total === 1 ? 'subscriber' : 'subscribers'} of ${SITE_NAMES[site]}${covers !== null ? ` want ${topicsSaid(covers)}, or never chose` : by === null || by === undefined || word === null || word === undefined ? '' : ` (${by.toLocaleString('en-GB')} by the button of the confirmation page, ${Math.max(total - by - word, 0).toLocaleString('en-GB')} by the confirmation e-mail, ${word.toLocaleString('en-GB')} by the owner's statement of 31 Dec 2026)`}.${covers === null && left ? ` ${left.toLocaleString('en-GB')} more ${left === 1 ? 'address says' : 'addresses say'} "subscribed" with no recorded confirmation and ${left === 1 ? 'is' : 'are'} not written to.` : ''} ${sentToday.toLocaleString('en-GB')} newsletter e-mails are counted for the last 24 hours; we send at most ${ISSUE_DAY_ALLOWANCE} in a day.${total > 0 && free !== null && free <= 0 ? ' The 24 hours are full: nothing can go now.' : total > 0 && free !== null && total > free ? ` This issue will go out over ${Math.ceil((total - free) / ISSUE_DAY_ALLOWANCE) + 1} days: ${free.toLocaleString('en-GB')} now, the rest when room returns (you press "Go on" then).` : ''}`}
             </p>
             <fieldset className="rounded-xl border p-4 flex flex-col gap-3" style={{ borderColor: '#1f2937' }}>
               <legend className="text-sm font-bold text-white px-1">Prepare this issue</legend>
@@ -340,7 +366,7 @@ export default function NewsletterIssue({ confirmed, pressed, stated, unproven, 
             {parts.map((part, i) => part.kind === 'button'
               ? <p key={i} className="mb-4" style={{ color: '#1e293b' }}><span className="inline-block text-sm font-bold px-4 py-2 rounded-lg break-all" style={{ background: '#C9982A', color: '#0a0f2e' }}>Open the page</span> <span className="text-xs break-all" style={{ color: '#1e293b' }}>{part.value}</span></p>
               : <p key={i} className="text-sm mb-4 whitespace-pre-line break-words" style={{ color: '#1e293b' }}>{part.value}</p>)}
-            <p className="text-xs pt-3" style={{ color: '#1e293b', borderTop: '1px solid #e2e8f0' }}>You get this e-mail because you subscribed. Unsubscribe</p>
+            <p className="text-xs pt-3" style={{ color: '#1e293b', borderTop: '1px solid #e2e8f0' }}>You get this e-mail because you subscribed. Choose what we send you or unsubscribe.</p>
           </div>
         </div>
       </section>

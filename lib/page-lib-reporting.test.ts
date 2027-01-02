@@ -593,6 +593,8 @@ const REPORTING: Record<string, string[]> = {
   'lib/newsletter-send.ts:testIssue': ["reportServerError('admin newsletter test not noted', error, { area: 'admin' })"],
   'lib/newsletter-send.ts:startIssue': ["reportServerError('admin newsletter start not kept', error, { area: 'admin' })"],
   'lib/newsletter-signup.ts:startNewsletterSignup': ["reportServerError('newsletter signup: lookup failed', readError, { area: 'public' })"],
+  'lib/newsletter-choices.ts:readChoices': ["reportServerError('newsletter choices: not read', error, { area: 'public' })"],
+  'lib/newsletter-choices.ts:saveChoices': ["reportServerError('newsletter choices: not saved', error, { area: 'public' })"],
   'lib/newsletter-unsubscribe.ts:unsubscribeByToken': ["reportServerError('unsubscribe: save failed', error, { area: 'public' })"],
   'lib/newsletter-unsubscribe.ts:requestUnsubscribeLink': [
     "reportServerError('unsubscribe request: lookup failed', error, { area: 'public' })",

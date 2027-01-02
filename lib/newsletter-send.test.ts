@@ -43,11 +43,11 @@ describe('the words of an issue', () => {
     expect(html).toContain('&lt;script&gt;x&lt;/script&gt; &amp; &lt;a href=&quot;https://evil.example&quot;&gt;here&lt;/a&gt;<br>second line')
     expect(html).toContain('A &lt;b&gt;bold&lt;/b&gt; &quot;week&quot;')
     expect(html).toContain('<a href="https://accountingbody.com/jobs" style=')
-    expect(html).toContain('<a href="https://accountingbody.com/unsubscribe?token=a&amp;b" style="color:#64748b;">Unsubscribe</a>')
+    expect(html).toContain('<a href="https://accountingbody.com/unsubscribe?token=a&amp;b" style="color:#64748b;">unsubscribe</a>')
     expect(html).toContain('Accounting Body')
     expect(html).not.toMatch(/<img|open\.|track/i)
     expect(issueHtml(ET_CONTACT_BRAND, 'S', 'T', 'u')).toContain('ethiotax.com')
-    expect(issuePlain(AB_CONTACT_BRAND, 'Hello.', 'https://accountingbody.com/unsubscribe?token=a')).toBe('Hello.\n\n--\nYou get this e-mail because you subscribed at accountingbody.com.\nUnsubscribe: https://accountingbody.com/unsubscribe?token=a\n')
+    expect(issuePlain(AB_CONTACT_BRAND, 'Hello.', 'https://accountingbody.com/unsubscribe?token=a')).toBe('Hello.\n\n--\nYou get this e-mail because you subscribed at accountingbody.com.\nChoose what we send you: https://accountingbody.com/newsletter/choices\nUnsubscribe: https://accountingbody.com/unsubscribe?token=a\n')
   })
 })
 
@@ -354,7 +354,7 @@ describe('a batch', () => {
     // A mark with no time counts as old: the team is asked.
     expect(await run(world(people(2), { pending_id: U + '0001', pending_at: null }), mailer().resend)).toEqual({ kind: 'stopped', why: 'unsure', sent: 0, failed: 0, who: U + '0001' })
     // The mark is read with the issue's row.
-    expect(ISSUE_COLUMNS.split(', ').slice(-2)).toEqual(['pending_id', 'pending_at'])
+    expect(ISSUE_COLUMNS.split(', ').slice(-3, -1)).toEqual(['pending_id', 'pending_at'])
     // When the line to the mail service broke, nobody knows whether the e-mail went: the mark stays.
     const broke = world(people(2))
     expect(await run(broke, { emails: { send: async () => { throw new Error('down') } } })).toEqual({ kind: 'stopped', why: 'unclear', sent: 0, failed: 0 })

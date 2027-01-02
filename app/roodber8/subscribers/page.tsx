@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { keptTopics, topicsSaid } from '@/lib/newsletter-topics'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { adminListNote, adminPartNote, readAdminList } from '@/lib/admin-list'
 import ListNote from '@/components/roodber8/ListNote'
@@ -58,8 +59,8 @@ export default async function SubscribersPage({
   const { rows: subscribers, total } = list
   const both = counts.subscribed === null || counts.unsubscribed === null ? '—' : counts.subscribed + counts.unsubscribed
 
-  const csvRows   = subscribers.map((s: any) => [s.email, s.status ?? 'subscribed', s.source ?? '', s.subscribed_at ?? ''].map(csvCell).join(',')).join('\n')
-  const csvContent = 'email,status,source,subscribed_at\n' + csvRows
+  const csvRows   = subscribers.map((s: any) => [s.email, s.status ?? 'subscribed', s.source ?? '', s.subscribed_at ?? '', topicsSaid(keptTopics(s.topics))].map(csvCell).join(',')).join('\n')
+  const csvContent = 'email,status,source,subscribed_at,wants\n' + csvRows
 
   return (
     <div className="p-4 sm:p-8">
@@ -158,7 +159,7 @@ export default async function SubscribersPage({
                       <span className="text-xs" style={{ color: '#7c8aa5' }}>{item.source}</span>
                     )}
                     <span className="text-xs" style={{ color: '#7c8aa5' }}>
-                      {londonDate(item.subscribed_at)}{['unsubscribed', 'bounced', 'complained'].includes(item.status) && item.unsubscribed_at ? ' · left ' + londonDate(item.unsubscribed_at) : ''}
+                      {keptTopics(item.topics) ? 'wants ' + topicsSaid(keptTopics(item.topics)) + ' · ' : ''}{londonDate(item.subscribed_at)}{['unsubscribed', 'bounced', 'complained'].includes(item.status) && item.unsubscribed_at ? ' · left ' + londonDate(item.unsubscribed_at) : ''}
                     </span>
                   </div>
                 </div>

@@ -101,6 +101,9 @@ export async function POST(req: NextRequest) {
       // for it, so that the row counts as confirmed from now on.
       ...(row.last_confirmation_sent_at === null ? { last_confirmation_sent_at: pressedAt } : {}),
       unsubscribed_at: null,
+      // MK1: who comes back begins with everything again; an old choice is not kept in silence. Only the press does it: a
+      // sign-up alone proves nothing of whose address it is.
+      ...(row.status === "subscribed" ? {} : { topics: null }),
       confirmation_token: null,
       source: row.source || "footer",
     })

@@ -10,6 +10,8 @@
 // - Sent once: each e-mail goes out under a key made of the issue's id and the subscriber's address, so the mail service sends it
 //   once however often a batch is asked for; the issue's row keeps the last subscriber done (`cursor`) and the counts.
 //   No list of recipients is kept.
+// - MK1: an issue may cover some topics only; then it goes to the readers who want one of them or never chose
+//   (lib/newsletter-topics.ts). The count, the list and the look just before each e-mail use that one rule.
 // - The issue's text is plain: paragraphs, and a line that is only an address of one of our two sites becomes the button.
 //   No HTML is taken from the page. No tracking pixel and no click tracking are added.
 // - Log lines are a short label and an error code only: never an address, a subject or a text.
@@ -22,7 +24,8 @@ import { escapeHtml } from './html-escape'
 import { goldOn } from './email-colours'
 import { type ContactBrand } from './contact-brand'
 import { NEWSLETTER_SENDER, errorCode, newsletterBrand } from './newsletter-signup'
-import { listUnsubscribeHeaders, unsubscribeUrl, type NewsletterPlatform } from './newsletter-tokens'
+import { TOPICS, keptTopics, readTopics, readersRule, wants, type Topic } from './newsletter-topics'
+import { choicesUrl, listUnsubscribeHeaders, unsubscribeUrl, type NewsletterPlatform } from './newsletter-tokens'
 import type { getServerSupabase } from './supabase-server'
 
 type Db = ReturnType<typeof getServerSupabase>
@@ -41,6 +44,8 @@ export const BUSY_PAUSES_MS = [1_000, 2_000] as const
 export const ISSUE_WORDS = {
   badRequest: 'That request could not be read. Reload the page and try again.',
   badWords: `An issue needs a site, a subject of at most ${ISSUE_SUBJECT_MOST} signs and a text of at most ${ISSUE_TEXT_MOST.toLocaleString('en-GB')} signs.`,
+  noTopic: 'Tick at least one thing that this issue covers.',
+  countFailed: 'How many readers want this could not be read just now. Try again in a minute.',
   notADraft: 'This issue can no longer be changed or tested: its sending has begun, or it is gone. Reload the page.',
   serverError: 'Something went wrong on our side and this step was not done. Try again in a minute.',
   testNotSent: 'The mail service did not confirm the test e-mail, so it counts as not sent. Nothing else was sent. Try again in a minute.',
@@ -48,7 +53,7 @@ export const ISSUE_WORDS = {
   testChanged: 'The words were changed while the test was on its way. Send a test of the words as they are now.',
   notTested: 'Send a test of exactly these words first. Words changed after a test need a new test.',
   wordsMoved: 'Not sent. The words on record are no longer the ones on this screen: they were changed in another window. Load the page again, read them, and test them.',
-  nobody: 'This site has no confirmed subscriber, so there is nobody to write to.',
+  nobody: 'No confirmed subscriber of this site gets this issue, so there is nobody to write to.',
   anotherRunning: 'Another issue is being sent to this site. Let it finish, or stop it, first.',
   notSending: 'This issue is not being sent. Reload the page to see where it stands.',
   batchUnsure: 'Something went wrong on our side during this step. Reload the page to see how far the send has come, then press "Go on".',
@@ -94,8 +99,10 @@ export type IssueRow = {
   /** NL6: the subscriber whose e-mail is on its way (set just before it is sent, cleared when the place moves on), and since when. */
   pending_id?: string | null
   pending_at?: string | null
+  /** MK1: what the issue covers; empty: everything, so every reader gets it. */
+  topics?: string[] | null
 }
-export const ISSUE_COLUMNS = 'id, platform, subject, body, body_hash, state, total, sent, failed, cursor, created_at, tested_at, started_at, finished_at, stopped_at, pending_id, pending_at'
+export const ISSUE_COLUMNS = 'id, platform, subject, body, body_hash, state, total, sent, failed, cursor, created_at, tested_at, started_at, finished_at, stopped_at, pending_id, pending_at, topics'
 
 export type IssueMailer = {
   emails: {
@@ -123,39 +130,42 @@ export function issueText(value: unknown): string | null {
   return text.length > 0 && text.length <= ISSUE_TEXT_MOST ? text : null
 }
 
-/** What ties a test to the exact words that were tested: the site, the subject and the text. */
-export function issueHash(platform: NewsletterPlatform, subject: string, text: string): string {
-  return createHash('sha256').update(platform + '\n' + subject + '\n' + text).digest('hex').slice(0, 32)
+/** What ties a test to the exact words that were tested: the site, the subject and the text; MK1: and what the issue covers, when that is not everything. */
+export function issueHash(platform: NewsletterPlatform, subject: string, text: string, topics: Topic[] | null = null): string {
+  return createHash('sha256').update(platform + '\n' + (topics ? topics.join(',') + '\n' : '') + subject + '\n' + text).digest('hex').slice(0, 32)
 }
 
-export function issueHtml(brand: ContactBrand, subject: string, text: string, unsubscribe: string): string {
+/** MK1: the choices page without a link of anybody's own (the test e-mail). */
+const choicesPage = (brand: ContactBrand): string => 'https://' + brand.domain + '/newsletter/choices'
+
+export function issueHtml(brand: ContactBrand, subject: string, text: string, unsubscribe: string, choices = choicesPage(brand)): string {
   const body = issueParts(text).map(part => part.kind === 'button'
     ? '<p style="margin:0 0 24px;"><a href="' + escapeHtml(part.value) + '" style="display:inline-block;background:#C9982A;color:#0a0f2e;font-weight:700;font-size:14px;padding:12px 24px;border-radius:8px;text-decoration:none;">Open the page</a></p>'
     : '<p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 20px;">' + escapeHtml(part.value).replace(/\n/g, '<br>') + '</p>').join('')
-  return '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f8fafc;font-family:Georgia,serif;"><div style="max-width:560px;margin:40px auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;"><div style="background:' + brand.color + ';padding:32px 40px;"><p style="color:' + goldOn(brand.color) + ';font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">' + brand.name + '</p><h1 style="color:#fff;font-size:24px;margin:0;line-height:1.3;">' + escapeHtml(subject) + '</h1></div><div style="padding:32px 40px;">' + body + '</div><div style="background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;"><p style="color:#64748b;font-size:12px;margin:0;">You get this e-mail because you subscribed at <a href="https://' + brand.domain + '" style="color:#64748b;">' + brand.domain + '</a>. <a href="' + escapeHtml(unsubscribe) + '" style="color:#64748b;">Unsubscribe</a></p></div></div></body></html>'
+  return '<!DOCTYPE html><html><body style="margin:0;padding:0;background:#f8fafc;font-family:Georgia,serif;"><div style="max-width:560px;margin:40px auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;"><div style="background:' + brand.color + ';padding:32px 40px;"><p style="color:' + goldOn(brand.color) + ';font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;">' + brand.name + '</p><h1 style="color:#fff;font-size:24px;margin:0;line-height:1.3;">' + escapeHtml(subject) + '</h1></div><div style="padding:32px 40px;">' + body + '</div><div style="background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;"><p style="color:#64748b;font-size:12px;margin:0;">You get this e-mail because you subscribed at <a href="https://' + brand.domain + '" style="color:#64748b;">' + brand.domain + '</a>. <a href="' + escapeHtml(choices) + '" style="color:#64748b;">Choose what we send you</a> or <a href="' + escapeHtml(unsubscribe) + '" style="color:#64748b;">unsubscribe</a>.</p></div></div></body></html>'
 }
 
 // NL6: the e-mail's last line says 'because you subscribed', which is true of every reader: some confirmed by a button, some by
 // a link, some at a time when the confirmation's time was not kept (no row of the list is dated before 16 June 2026, when the
 // confirming step came: read on the live list on 31 Dec 2026).
 /** The same issue for a mail program that shows no HTML. */
-export function issuePlain(brand: ContactBrand, text: string, unsubscribe: string): string {
-  return text + '\n\n--\nYou get this e-mail because you subscribed at ' + brand.domain + '.\nUnsubscribe: ' + unsubscribe + '\n'
+export function issuePlain(brand: ContactBrand, text: string, unsubscribe: string, choices = choicesPage(brand)): string {
+  return text + '\n\n--\nYou get this e-mail because you subscribed at ' + brand.domain + '.\nChoose what we send you: ' + choices + '\nUnsubscribe: ' + unsubscribe + '\n'
 }
 
 /** PD1: clear noes that name a fault of ours in every e-mail alike (the sender, the form of the request): never one reader's. */
 const OURS = ['invalid_from_address', 'missing_required_field', 'invalid_parameter', 'invalid_idempotency_key', 'not_found', 'method_not_allowed', 'security_error', 'invalid_access', 'invalid_region']
 
 /** One e-mail of the issue, to one address. `key` is given for a subscriber and left out for the test. */
-async function sendOne(resend: IssueMailer, issue: Pick<IssueRow, 'platform' | 'subject' | 'body'>, to: string, unsubscribe: string, headers: Record<string, string> | undefined, key: string | undefined, label: string): Promise<'sent' | 'refused' | 'quota' | 'month' | 'busy' | 'key' | 'unknown'> {
+async function sendOne(resend: IssueMailer, issue: Pick<IssueRow, 'platform' | 'subject' | 'body'>, to: string, links: { unsubscribe: string; choices?: string }, headers: Record<string, string> | undefined, key: string | undefined, label: string): Promise<'sent' | 'refused' | 'quota' | 'month' | 'busy' | 'key' | 'unknown'> {
   const brand = newsletterBrand(issue.platform)
   try {
     const result = await resend.emails.send({
       from: brand.name + ' <' + NEWSLETTER_SENDER + '>',
       to,
       subject: issue.subject,
-      html: issueHtml(brand, issue.subject, issue.body, unsubscribe),
-      text: issuePlain(brand, issue.body, unsubscribe),
+      html: issueHtml(brand, issue.subject, issue.body, links.unsubscribe, links.choices),
+      text: issuePlain(brand, issue.body, links.unsubscribe, links.choices),
       ...(headers ? { headers } : {}),
     }, key ? { idempotencyKey: key } : undefined)
     if (checkEmailSend(result, label)) return 'sent'
@@ -189,7 +199,7 @@ async function sendOne(resend: IssueMailer, issue: Pick<IssueRow, 'platform' | '
 /** The test: this exact issue to the team's own address. Its unsubscribe link is the site's page, so pressing it changes nothing. */
 export async function sendIssueTest(resend: IssueMailer, issue: Pick<IssueRow, 'platform' | 'subject' | 'body'>, to: string): Promise<boolean> {
   const brand = newsletterBrand(issue.platform)
-  return (await sendOne(resend, { ...issue, subject: '[TEST] ' + issue.subject }, to, 'https://' + brand.domain + '/unsubscribe', undefined, undefined, 'newsletter issue test')) === 'sent'
+  return (await sendOne(resend, { ...issue, subject: '[TEST] ' + issue.subject }, to, { unsubscribe: 'https://' + brand.domain + '/unsubscribe' }, undefined, undefined, 'newsletter issue test')) === 'sent'
 }
 
 /**
@@ -203,12 +213,14 @@ export const OWNER_STATEMENT_AT = '2026-12-31T10:00:00Z'
  * by the owner's statement. Used by the count and by the send alike, so they can never differ. */
 export const CONFIRMED_RULE = `last_confirmation_sent_at.not.is.null,subscribed_at.lt.${OWNER_STATEMENT_AT}`
 
-/** How many confirmed subscribers the site has now; null when it cannot be read. */
-export async function countConfirmed(supabase: Db, platform: NewsletterPlatform): Promise<number | null> {
+/** How many confirmed subscribers the site has now; null when it cannot be read. MK1: with topics, those who want one of them or never chose. */
+export async function countConfirmed(supabase: Db, platform: NewsletterPlatform, topics: Topic[] | null = null): Promise<number | null> {
   // nl3: a recorded confirmation counts. The double opt-in writes last_confirmation_sent_at and a confirmation keeps it; the
   // status column's own default is 'subscribed', so a row inserted without a status is 'subscribed' with no proof that its
   // owner ever confirmed, and is never written to. NL5: the rows that stood before the owner's statement are covered by it.
-  const { count, error } = await supabase.from('email_subscribers').select('id', { count: 'exact', head: true }).eq('platform', platform).eq('status', 'subscribed').or(CONFIRMED_RULE)
+  const all = supabase.from('email_subscribers').select('id', { count: 'exact', head: true }).eq('platform', platform).eq('status', 'subscribed').or(CONFIRMED_RULE)
+  const rule = readersRule(topics)
+  const { count, error } = await (rule === null ? all : all.or(rule))
   return error || typeof count !== 'number' ? null : count
 }
 
@@ -282,6 +294,7 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
   // NL4: a step over names the place it was asked at. If the send has moved on since, nobody is stepped over.
   if (skipFirst && skipAt !== undefined && skipAt !== issue.sent + issue.failed) return { kind: 'stopped', why: 'elsewhere', sent: issue.sent, failed: issue.failed }
   let sent = issue.sent, failed = issue.failed, cursor = issue.cursor, asked = 0
+  const covers = keptTopics(issue.topics)
   /** The mark of an e-mail on its way, as this call knows it. */
   let pending = issue.pending_id ? { id: issue.pending_id, at: issue.pending_at ?? null } : null
   /** Writes the progress from the place this call stands at; false when another call has moved it. PD1: or has marked somebody
@@ -289,7 +302,7 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
    * window that gave up on the same subscriber may have taken the mark off while this call's e-mail went; the place is still this one's. */
   const keep = async (next: { sent: number; failed: number; cursor: string | null }, end: boolean): Promise<boolean | 'error'> => {
     const write = (mark: string | null) => {
-      const row = supabase.from('newsletter_sends').update({ ...next, pending_id: null, pending_at: null, ...(end ? { state: 'sent', finished_at: clock().toISOString() } : {}) }).eq('id', issue.id).eq('state', 'sending')
+      const row = supabase.from('newsletter_sends').update({ ...next, ...(covers !== null && next.sent + next.failed > issue.total ? { total: next.sent + next.failed } : {}), pending_id: null, pending_at: null, ...(end ? { state: 'sent', finished_at: clock().toISOString() } : {}) }).eq('id', issue.id).eq('state', 'sending')
       const placed = cursor === null ? row.is('cursor', null) : row.eq('cursor', cursor)
       return (mark === null ? placed.is('pending_id', null) : placed.eq('pending_id', mark)).select('id')
     }
@@ -338,7 +351,11 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
       reportServerError('admin newsletter mark not cleared', error, { area: 'admin' })
     } else pending = null
   }
-  const left = issue.total - sent - failed
+  // MK1: readers may change what they want while an issue on some topics is going out over several days. Its end is then the end of
+  // the list as it stood when the issue began (the rule of `started_at` below), not a number: otherwise one who begins to want it
+  // would take the place of the last reader, who would get nothing. The number on record grows with them.
+  const open = covers !== null
+  const left = open ? ISSUE_BATCH : issue.total - sent - failed
   // NL6: every batch is held against what truly went in the last 24 hours, on both sites. An issue larger than the room goes
   // out over several days: this batch sends what fits now and stops with `day`; the team presses "Go on" when room is back.
   let room = 0
@@ -357,6 +374,8 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
     // last subscriber of the list would get nothing. (Who presses the confirm button joins at the press, but for a row that the
     // owner's statement covers: it stood on the list already and keeps its day.)
     if (issue.started_at) query = query.or(audienceRule(issue.started_at))
+    const rule = readersRule(covers)
+    if (rule !== null) query = query.or(rule)
     const { data, error } = await query
     if (error) {
       console.error('admin newsletter list not read', errorCode(error))
@@ -376,13 +395,15 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
       continue
     }
     // Read again just before the e-mail: one who unsubscribed since the list was read is passed by, and is not counted.
-    const { data: fresh, error: freshError } = await supabase.from('email_subscribers').select('status').eq('id', row.id).maybeSingle()
+    const { data: fresh, error: freshError } = await supabase.from('email_subscribers').select('status, topics').eq('id', row.id).maybeSingle()
     if (freshError) {
       console.error('admin newsletter row not read again', errorCode(freshError))
       reportServerError('admin newsletter row not read again', freshError, { area: 'admin' })
       return { kind: 'server-error' }
     }
-    if ((fresh as { status?: string } | null)?.status !== 'subscribed') {
+    // MK1: the same for one who chose other topics since.
+    const reader = fresh as { status?: string; topics?: unknown } | null
+    if (reader?.status !== 'subscribed' || !wants(keptTopics(reader.topics), covers)) {
       const kept = await keep({ sent, failed, cursor: row.id }, false)
       if (kept !== true) return kept === 'error' ? { kind: 'server-error' } : { kind: 'stopped', why: 'elsewhere', sent, failed }
       continue
@@ -399,9 +420,9 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
       if (roomNow(load.load) <= 0) return { kind: 'stopped', why: 'day', sent, failed, back: load.back }
     }
     // No e-mail of an issue leaves without its unsubscribe link: if the link cannot be made, the batch stops here.
-    let link: string, headers: Record<string, string>
+    let links: { unsubscribe: string; choices: string }, headers: Record<string, string>
     try {
-      link = await unsubscribeUrl(row.id, issue.platform); headers = await listUnsubscribeHeaders(row.id, issue.platform)
+      links = { unsubscribe: await unsubscribeUrl(row.id, issue.platform), choices: await choicesUrl(row.id, issue.platform) }; headers = await listUnsubscribeHeaders(row.id, issue.platform)
     } catch (error) {
       console.error('admin newsletter link not made', errorCode(error))
       reportServerError('admin newsletter link not made', error, { area: 'admin' })
@@ -409,7 +430,7 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
     }
     const marked = await mark(row.id, at)
     if (marked !== true) return marked === 'error' ? { kind: 'server-error' } : { kind: 'stopped', why: 'elsewhere', sent, failed }
-    const go = () => sendOne(resend, issue, row.email, link, headers, issueKey(issue.id, row.email), 'newsletter issue')
+    const go = () => sendOne(resend, issue, row.email, links, headers, issueKey(issue.id, row.email), 'newsletter issue')
     let went = await go()
     // NL8: too many requests in one second: the same e-mail, under the same key, after a pause. The place is looked at before each
     // try, so that a send that was stopped meanwhile stays stopped.
@@ -453,11 +474,11 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
   // The end: the list is at its end, or the number fixed at the start is reached. One who confirms while a send runs is not in
   // this issue (the audience is who stood on the list when it began): the next one is theirs.
   // NL6: the room of the 24 hours was the limit of this batch, and addresses are left: the send waits for room.
-  if (rows.length === most && most === room && issue.total - sent - failed > 0) {
+  if (rows.length === most && most === room && (open || issue.total - sent - failed > 0)) {
     const load = await hoursLoad(supabase, clock())
     return { kind: 'stopped', why: 'day', sent, failed, back: load?.back ?? null }
   }
-  if (rows.length < most || issue.total - sent - failed <= 0) {
+  if (rows.length < most || (!open && issue.total - sent - failed <= 0)) {
     const kept = await keep({ sent, failed, cursor }, true)
     if (kept !== true) return kept === 'error' ? { kind: 'server-error' } : { kind: 'stopped', why: 'elsewhere', sent, failed }
     return { kind: 'done', sent, failed }
@@ -481,16 +502,17 @@ export async function readIssue(supabase: Db, id: string): Promise<IssueRow | nu
   return (data as unknown as IssueRow | null) ?? null
 }
 
-export type DraftResult = { kind: 'saved'; id: string; hash: string } | { kind: 'bad-words' } | { kind: 'not-a-draft' } | { kind: 'server-error' }
+export type DraftResult = { kind: 'saved'; id: string; hash: string } | { kind: 'bad-words' } | { kind: 'no-topic' } | { kind: 'not-a-draft' } | { kind: 'server-error' }
 
 /**
  * Keeps the words of an issue. A new one when `id` is empty; else the words of that issue are changed, which is possible only
  * until its sending has begun. Changed words are a draft again: a test of other words does not count.
  */
-export async function saveIssueDraft({ supabase, id, platform, subject, text }: { supabase: Db; id: string | null; platform: unknown; subject: unknown; text: unknown }): Promise<DraftResult> {
-  const cleanSubject = issueSubject(subject), cleanText = issueText(text)
+export async function saveIssueDraft({ supabase, id, platform, subject, text, topics = [...TOPICS] }: { supabase: Db; id: string | null; platform: unknown; subject: unknown; text: unknown; topics?: unknown }): Promise<DraftResult> {
+  const cleanSubject = issueSubject(subject), cleanText = issueText(text), covers = readTopics(topics)
   if ((platform !== 'ab' && platform !== 'et') || !cleanSubject || !cleanText) return { kind: 'bad-words' }
-  const words = { platform, subject: cleanSubject, body: cleanText, body_hash: issueHash(platform, cleanSubject, cleanText), state: 'draft', tested_at: null }
+  if (!covers.ok) return { kind: 'no-topic' }
+  const words = { platform, subject: cleanSubject, body: cleanText, topics: covers.topics, body_hash: issueHash(platform, cleanSubject, cleanText, covers.topics), state: 'draft', tested_at: null }
   const { data, error } = id
     ? await supabase.from('newsletter_sends').update(words).eq('id', id).in('state', ['draft', 'tested']).select('id')
     : await supabase.from('newsletter_sends').insert(words).select('id')
@@ -579,10 +601,10 @@ export type StartResult =
 export async function startIssue({ supabase, id, seen, now = new Date() }: { supabase: Db; id: string; seen: string; now?: Date }): Promise<StartResult> {
   const issue = await readIssue(supabase, id)
   if (issue === 'error') return { kind: 'server-error' }
-  if (!issue || issue.state !== 'tested' || issue.body_hash !== issueHash(issue.platform, issue.subject, issue.body)) return { kind: 'not-tested' }
+  if (!issue || issue.state !== 'tested' || issue.body_hash !== issueHash(issue.platform, issue.subject, issue.body, keptTopics(issue.topics))) return { kind: 'not-tested' }
   // NL4: what goes out is what the asking screen showed. A draft open in two windows can hold other, tested, words.
   if (issue.body_hash !== seen) return { kind: 'words-moved' }
-  const [total, load] = await Promise.all([countConfirmed(supabase, issue.platform), hoursLoad(supabase, now)])
+  const [total, load] = await Promise.all([countConfirmed(supabase, issue.platform, keptTopics(issue.topics)), hoursLoad(supabase, now)])
   if (total === null || load === null) return { kind: 'server-error' }
   if (total === 0) return { kind: 'nobody' }
   // NL6: an issue of any size may begin while there is room for one e-mail; what does not fit goes when room is back.

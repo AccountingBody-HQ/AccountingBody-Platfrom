@@ -5,9 +5,10 @@ import { mailDoor } from '@/lib/mail-door'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
-import { ISSUE_WORDS, isIssueId, readIssue, saveIssueDraft, sendIssueBatch, startIssue, stopIssue, testIssue } from '@/lib/newsletter-send'
+import { ISSUE_WORDS, countConfirmed, isIssueId, readIssue, saveIssueDraft, sendIssueBatch, startIssue, stopIssue, testIssue } from '@/lib/newsletter-send'
 import { readReturns, type MailList } from '@/lib/newsletter-returns'
 import { CAME_WORDS, cameWords } from '@/lib/newsletter-words'
+import { readTopics } from '@/lib/newsletter-topics'
 import { weekJobsBlock } from '@/lib/newsletter-jobs'
 import { askIssueDraft, briefNotes, issuePrompt, readDraft, weekMaterial, type ReadDraft, type WeekMaterial } from '@/lib/newsletter-brief'
 
@@ -28,15 +29,24 @@ const readOf = (m: WeekMaterial) => Object.fromEntries(Object.entries(m).map(([k
 export async function POST(req: NextRequest) {
   if (!(await isAuthenticated(req))) return signedOutResponse()
   try {
-    const body = await req.json().catch(() => null) as { action?: unknown; id?: unknown; platform?: unknown; subject?: unknown; text?: unknown; skip?: unknown; at?: unknown; who?: unknown; again?: unknown; seen?: unknown; notes?: unknown; answer?: unknown } | null
+    const body = await req.json().catch(() => null) as { action?: unknown; id?: unknown; platform?: unknown; subject?: unknown; text?: unknown; topics?: unknown; skip?: unknown; at?: unknown; who?: unknown; again?: unknown; seen?: unknown; notes?: unknown; answer?: unknown } | null
     if (!body || typeof body.action !== 'string') return say(ISSUE_WORDS.badRequest, 400)
     const supabase = getServerSupabase('admin')
 
     if (body.action === 'save') {
       if (body.id !== undefined && body.id !== null && !isIssueId(body.id)) return say(ISSUE_WORDS.badRequest, 400)
-      const result = await saveIssueDraft({ supabase, id: isIssueId(body.id) ? body.id : null, platform: body.platform, subject: body.subject, text: body.text })
+      const result = await saveIssueDraft({ supabase, id: isIssueId(body.id) ? body.id : null, platform: body.platform, subject: body.subject, text: body.text, ...(body.topics === undefined ? {} : { topics: body.topics }) })
       if (result.kind === 'saved') return NextResponse.json({ ok: true, id: result.id, hash: result.hash })
-      return result.kind === 'bad-words' ? say(ISSUE_WORDS.badWords, 400) : result.kind === 'not-a-draft' ? say(ISSUE_WORDS.notADraft, 409) : say(ISSUE_WORDS.serverError, 500)
+      return result.kind === 'bad-words' ? say(ISSUE_WORDS.badWords, 400) : result.kind === 'no-topic' ? say(ISSUE_WORDS.noTopic, 400) : result.kind === 'not-a-draft' ? say(ISSUE_WORDS.notADraft, 409) : say(ISSUE_WORDS.serverError, 500)
+    }
+
+    // MK1: how many confirmed subscribers of the site want one of these topics, or never chose. A number only.
+    if (body.action === 'count') {
+      const topics = readTopics(body.topics)
+      if (body.platform !== 'ab' && body.platform !== 'et') return say(ISSUE_WORDS.badRequest, 400)
+      if (!topics.ok) return say(ISSUE_WORDS.noTopic, 400)
+      const count = await countConfirmed(supabase, body.platform, topics.topics)
+      return count === null ? say(ISSUE_WORDS.countFailed, 500) : NextResponse.json({ ok: true, count })
     }
 
     // W2-2: the week's new jobs of the chosen site, as lines for the text. Nothing is kept and nothing is sent.
