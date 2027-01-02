@@ -15,12 +15,11 @@ import { joinNames, publicQualificationRows } from '@/lib/qualification-links'
 import StructuredData from '@/components/StructuredData'
 import { organizationSchema, websiteSchema } from '@/lib/structured-data'
 import CookieConsent from '@/components/CookieConsent'
-import { adsenseClientId } from '@/lib/consent'
+import { CONSENT_EARLY, adsenseClientId } from '@/lib/consent'
 import VercelStatistics from '@/components/VercelStatistics'
 import ScrollToTop from '@/components/ScrollToTop'
 import RouteProgressBar from '@/components/RouteProgressBar'
 import NavigationWatch from '@/components/NavigationWatch'
-import Script from 'next/script'
 import { forBrand, readPublishedScholarships } from '@/lib/scholarships-public'
 import { newsShown } from '@/lib/news-public'
 import { podcastShown } from '@/lib/podcast/public'
@@ -137,8 +136,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const footerQualifications = publicQualificationRows(examBodies)
 
   return (
-      <html lang="en-GB" data-brand={isEthioTax ? 'ethiotax' : undefined}>
+      <html lang="en-GB" data-brand={isEthioTax ? 'ethiotax' : undefined} suppressHydrationWarning>
         <head>
+          {/* SP1: before the first drawing; it marks the html tag when the visitor has chosen about cookies already. */}
+          <script dangerouslySetInnerHTML={{ __html: CONSENT_EARLY }} />
+          <noscript><style>{'#cookie-banner{display:none}'}</style></noscript>
           {process.env.NEXT_PUBLIC_ADSENSE_ID && (
             <>
             <meta name="google-adsense-account" content={process.env.NEXT_PUBLIC_ADSENSE_ID} />
@@ -157,11 +159,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <CookieConsent gtmId={GTM_ID ?? ''} adsenseId={adsenseClientId()} isEthioTax={isEthioTax} />
           <RouteProgressBar />
           <NavigationWatch />
-          <Script
-            id="cf-turnstile-script"
-            src="https://challenges.cloudflare.com/turnstile/v0/api.js"
-            strategy="afterInteractive"
-          />
           <NavigationWrapper />
           <main
             id="main-content"

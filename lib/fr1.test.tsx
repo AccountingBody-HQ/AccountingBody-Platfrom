@@ -56,7 +56,7 @@ describe('FR1: what the team\'s frame holds', () => {
   it('the layout chooses it before anything public is read or drawn', () => {
     const layout = read('app/layout.tsx'), at = layout.indexOf("if (headersList.get(TEAM_FRAME_HEADER) === '1') return <TeamFrame>{children}</TeamFrame>")
     expect(at).toBeGreaterThan(layout.indexOf('export default async function RootLayout')); expect(at).toBeLessThan(layout.indexOf('await Promise.all([\n    getCachedBrowsableJobsCount'))
-    expect(at).toBeLessThan(layout.indexOf('<CookieConsent')); expect(at).toBeLessThan(layout.indexOf('<VercelStatistics')); expect(at).toBeLessThan(layout.indexOf('cf-turnstile-script'))
+    expect(at).toBeLessThan(layout.indexOf('<CookieConsent')); expect(at).toBeLessThan(layout.indexOf('<VercelStatistics')); expect(layout).not.toContain('turnstile/v0/api.js') // SP1: it comes with a form
     expect(layout.indexOf("=== '1') {\n    return teamMetadata(")).toBeGreaterThan(0)
   })
   it('the sign-in page: each box has its label, an error is read out, and a lost answer frees the button', () => {

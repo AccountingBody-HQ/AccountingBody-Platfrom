@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import ComingSoonExamCard from '@/components/course/ComingSoonExamCard'
 import { PageHeader } from '@/components/page/PageHeader'
 import { getOpenEticpaModuleCount } from '@/lib/mock-exam-subjects'

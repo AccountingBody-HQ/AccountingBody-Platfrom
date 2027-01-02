@@ -1,7 +1,7 @@
 // The body of a lesson of a planned course (release B5): the lesson itself as our own clean text (OW1: no source mark
 // and no list of sources), the day its facts hold for, and the tests that follow it. The page around it (bar, contents, "mark complete") is every
 // course's. No state and no script: everything here is made on the server.
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import HtmlRenderer from '@/components/HtmlRenderer'
 import type { PlannedFile, PlannedItem, PlannedLessonFacts } from '@/lib/course-planned'
 import { cleanLessonHtml, plannedDay } from '@/lib/course-planned-html'

@@ -5,7 +5,7 @@
 // SC-5c (D745, D746): the destinations are one bar of pills at the top of both
 // kinds of page ("All destinations" first, the current one marked), a result
 // line with the ways back, and pages of results as plain links.
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import type { Scholarship, ScholarshipRegion } from '@/lib/scholarships-rules'
 import { SCHOLARSHIP_FUNDING, SCHOLARSHIP_LEVELS } from '@/lib/scholarships-rules'
 import { EmptyState } from '@/components/page/EmptyState'

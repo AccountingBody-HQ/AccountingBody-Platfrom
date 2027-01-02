@@ -4,7 +4,7 @@
 // a letter or a subject lists the site's study notes, A to Z.
 
 import React from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import type { Metadata } from 'next'
 import { ownerCanonical, ownerUrl, resolveArticlePath } from '@/lib/canonical'
 import StructuredData from '@/components/StructuredData'

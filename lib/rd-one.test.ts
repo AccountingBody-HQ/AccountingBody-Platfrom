@@ -370,7 +370,7 @@ describe('G6 scope: only the planned lines change', () => {
     // B5: the kind "Course lesson", shown by the Courses filter too.
     // D1D: the kind "News", its address and its pill, shown only while there is one.
     // WK4: a search that failed or was refused is said, never shown as "No results"; an older answer is left aside.
-    ['app/search/SearchClient.tsx', '3f57b35ee46a8f7ff88eb3acd6b18d225204bb98f310f99e00f6a3fbd09472d7'],
+    ['app/search/SearchClient.tsx', 'c4af48855b70a4e3b887f03ae78b97cd9fb35ceb89548680bf740e66ed896f47'],
     ['app/api/ingest/[slug]/route.test.ts', '99c20fa8a9d3934f6cd3cc9daa43e9030bdcb04e0e196dec89274262c22eb627'],
   ])('%s is byte-identical to main', (file, hash) => {
     expect(sha256(readFileSync(file, 'utf8'))).toBe(hash)

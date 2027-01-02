@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import type { Metadata } from 'next'
 import ReviewDueBox from '@/components/ReviewDueBox'
 import { getPublicQuestionSets, getPublicPracticeFilters, QUESTION_SET_DIFFICULTIES, type PracticeFilters } from '@/lib/db'

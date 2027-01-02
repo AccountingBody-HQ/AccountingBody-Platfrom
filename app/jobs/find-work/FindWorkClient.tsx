@@ -3,7 +3,7 @@
 export const dynamic = 'force-dynamic'
 
 import { useState, useRef } from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { PageHeader } from '@/components/page/PageHeader'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import { LINK_RETRY_HEADING, VERIFY_LINK_RETRY_TEXT, verifyLinkStatus } from '@/lib/message-rules'

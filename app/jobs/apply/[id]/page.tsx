@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { notFound } from 'next/navigation'
 import { headers } from 'next/headers'
 import { getJobById } from '@/lib/jobs'

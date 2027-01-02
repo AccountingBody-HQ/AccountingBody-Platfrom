@@ -6,7 +6,7 @@
 // Honest by design: while no item of the News pages and none with the "Latest" label is
 // shown (news === false), the section says "New study notes" and shows dates only,
 // so study notes never pose as news. Times and dates are London time.
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { resolveArticlePath } from '@/lib/canonical'
 import type { FeaturedArticle } from '@/lib/featured-articles'
 

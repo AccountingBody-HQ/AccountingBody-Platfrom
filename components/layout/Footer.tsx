@@ -5,7 +5,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { formatJobCountLabel, formatCountLabel } from '@/lib/job-format'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import { safeUserFacingErrorMessage } from '@/lib/turnstile-error'

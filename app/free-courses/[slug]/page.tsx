@@ -3,7 +3,7 @@
 
 import { getPublicCourseBySlug, levelBadge, capitalize } from '@/lib/coursesNew'
 import { notFound } from 'next/navigation'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import type { Metadata } from 'next'
 import { contentOwner, ownerCanonical } from '@/lib/canonical'
 import { getRequestBrand } from '@/lib/brand-server'

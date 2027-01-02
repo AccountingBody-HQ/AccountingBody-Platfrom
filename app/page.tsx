@@ -4,7 +4,7 @@
 
 import React from 'react'
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { headers } from 'next/headers'
 import { getHomeLatestFront } from '@/lib/featured-articles'
 import LatestFront from '@/components/home/LatestFront'

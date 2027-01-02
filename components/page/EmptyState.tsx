@@ -2,7 +2,7 @@
 // Never a bare sentence on an empty screen: an icon, a short title, one
 // sentence saying what to do, ONE main next step, and 3–7 useful links (seven on the 404 page, D461).
 // Server-safe and client-safe: no hooks, no browser storage.
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import type { ReactNode } from 'react'
 
 export type EmptyLink = { label: string; href: string }

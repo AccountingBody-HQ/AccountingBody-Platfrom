@@ -3,7 +3,7 @@
 // request and passes the brand down, so the first HTML already carries the right site name.
 
 import { useState, useEffect, useRef } from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { resolveArticlePath } from '@/lib/article-path'
 import { formatSalary } from '@/lib/job-format'

@@ -8,7 +8,7 @@ export type ConsentChoice = 'accepted' | 'declined'
 export type ConsentIds = { gtmId?: string; adsenseId?: string }
 export type ConsentEvent = 'change' | 'open'
 
-type ConsentWindow = Window & { __gtm_loaded?: boolean; __ads_loaded?: boolean; dataLayer?: unknown[] }
+type ConsentWindow = Window & { __consentReady?: boolean; __gtm_loaded?: boolean; __ads_loaded?: boolean; dataLayer?: unknown[] }
 
 const listeners = new Set<(e: ConsentEvent) => void>()
 
@@ -16,12 +16,24 @@ function emit(e: ConsentEvent) {
   Array.from(listeners).forEach((fn) => fn(e))
 }
 
+/**
+ * SP1: runs in the head, before anything is drawn and long before the page's own code: a visitor who has chosen already never
+ * sees the notice; one who chooses before that code has come is heard too (his choice is kept and the notice goes; what follows
+ * from "accepted" is done by the page's code when it comes). Our own words only: nothing of a visitor or of an address is in it.
+ */
+export const CONSENT_EARLY = `(function(){var k='${CONSENT_KEY}',d=document.documentElement;function on(){d.setAttribute('data-consent-known','')}try{var v=localStorage.getItem(k);if(v==='accepted'||v==='declined')on()}catch(e){}document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('[data-consent-choice]');if(!b||window.__consentReady)return;try{localStorage.setItem(k,b.getAttribute('data-consent-choice'));on()}catch(x){}})})()`
+
 /** Listen for a changed choice or a request to show the choice again. Returns the unsubscribe function. */
 export function subscribeConsent(fn: (e: ConsentEvent) => void): () => void {
   listeners.add(fn)
   return () => {
     listeners.delete(fn)
   }
+}
+
+/** The page's own code hears the notice's buttons from now on. */
+export function consentReady() {
+  (window as ConsentWindow).__consentReady = true
 }
 
 // The choice made on this page, for when storage cannot keep it (blocked or full).

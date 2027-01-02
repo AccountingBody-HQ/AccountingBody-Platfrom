@@ -1,8 +1,9 @@
 'use client'
 // The person-check widget (Cloudflare Turnstile) for a public form.
 //
-// Renders into its own container with the api.js script that the root layout
-// loads once for the whole site, and waits for that script. Every public form
+// Renders into its own container with Cloudflare's api.js, and waits for that script.
+// SP1: the script comes with the first form that is drawn, once for the whole visit, and
+// not with every page: a page that is only read makes no contact with Cloudflare. Every public form
 // uses this component; none draws the widget by hand (GH2).
 //
 // `token()` gives the token for ONE submission. Pressed before Cloudflare has
@@ -21,6 +22,23 @@ declare global {
       reset: (widgetId: string) => void
     }
   }
+}
+
+const SCRIPT_ID = 'cf-turnstile-script'
+/** At most so often is the script asked for on one page (an ad blocker refuses it every time). */
+const MOST_ASKS = 3
+let asks = 0
+let askedOn = ''
+/** Asks for the script once. One that did not arrive is taken away and asked for again, five seconds later at the earliest. */
+function bringScript(waited: number) {
+  if (window.turnstile || document.getElementById(SCRIPT_ID) || asks >= MOST_ASKS || waited < asks * 5_000) return
+  asks++
+  const script = document.createElement('script')
+  script.id = SCRIPT_ID
+  script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js'
+  script.async = true
+  script.onerror = () => script.remove()
+  document.head.appendChild(script)
 }
 
 /** How long the widget waits for its script. */
@@ -100,6 +118,9 @@ const PersonCheck = forwardRef<PersonCheckHandle, Props>(function PersonCheck({ 
 
   // Waits for window.turnstile: every tenth of a second at first, every second later, for two minutes.
   useEffect(() => {
+    // A form on another page, or one drawn anew after the last refusal, may ask again; the second form of a page does not begin the count anew.
+    if (askedOn !== window.location.pathname || (asks >= MOST_ASKS && !document.getElementById(SCRIPT_ID))) { asks = 0; askedOn = window.location.pathname }
+    bringScript(0)
     const start = Date.now()
     let timeoutId: ReturnType<typeof setTimeout> | undefined
     let cancelled = false
@@ -111,6 +132,7 @@ const PersonCheck = forwardRef<PersonCheckHandle, Props>(function PersonCheck({ 
         return
       }
       const waited = Date.now() - start
+      bringScript(waited)
       if (waited < SCRIPT_WAIT_MS) timeoutId = setTimeout(tryRender, waited < 10_000 ? 100 : 1000)
     }
     tryRender()

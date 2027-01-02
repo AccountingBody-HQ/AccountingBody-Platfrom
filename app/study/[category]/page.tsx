@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { cache } from 'react'
 import ScrollToTop from '@/components/ScrollToTop'
 import type { Metadata } from 'next'

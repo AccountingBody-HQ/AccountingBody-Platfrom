@@ -1,7 +1,7 @@
 // /news/corrections — the public list of corrections (release D1b; Accounting Body only): every change made to a published
 // item, the newest first. It exists from the first item on, also when that item was withdrawn. No device storage, nothing of a visitor is read.
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { notFound } from 'next/navigation'
 import { Corrections } from '@/components/news/News'
 import { PageHeader } from '@/components/page/PageHeader'

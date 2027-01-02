@@ -3,7 +3,7 @@
 // Exports: ArticleCard, CourseCard, PracticeCard, StatCard, BaseCard
 
 import React from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import Image from 'next/image'
 import { Badge, ExamBodyBadge } from './Badge'
 

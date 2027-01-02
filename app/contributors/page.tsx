@@ -4,7 +4,7 @@
 // (/contributors/apply; A1-2). The member form is for introductions. Accounting Body only for now (the
 // EthioTax version is CN-4, D653): on EthioTax the address forwards (308) to
 // the home. No database read, no device storage.
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import type { Metadata } from 'next'
 import { permanentRedirect } from 'next/navigation'
 import { ownerCanonical } from '@/lib/canonical'

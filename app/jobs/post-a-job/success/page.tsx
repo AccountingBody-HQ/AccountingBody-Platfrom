@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { headers } from 'next/headers'
 import { CheckCircle2 } from 'lucide-react'
 

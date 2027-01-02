@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { usePathname, useSearchParams } from 'next/navigation'
 import type { Job, EmploymentType, SeniorityLevel, ActiveJobCountry } from '@/lib/jobs'
 import type { ListingCard } from '@/app/api/jobs/direct/load'

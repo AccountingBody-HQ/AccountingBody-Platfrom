@@ -3,7 +3,7 @@
 // (lib/countries.ts shownCountries). EthioTax, already the one-country
 // platform, has no Country Guide: there the address forwards (308) to the
 // EthioTax home. No database read, no device storage.
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import type { Metadata } from 'next'
 import { ownerCanonical } from '@/lib/canonical'
 import { permanentRedirect } from 'next/navigation'

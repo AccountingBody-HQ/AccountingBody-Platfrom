@@ -1,6 +1,6 @@
 // SC-3 (D678, D709): one scholarship as a card (hub, destination pages, country
 // pages). Server-safe: no hooks, no browser storage.
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import type { Scholarship } from '@/lib/scholarships-rules'
 import { FUNDING_LABEL, KIND_LABEL, LEVEL_LABEL, REGION_LABEL, datesLine, listingPath } from '@/lib/scholarships-public'
 

@@ -10,7 +10,7 @@
 // The page's big heading and the Related link are labels, not terms: they stay plain text (owner decision).
 // The name is also marked translate="no", so a browser's translation cannot alter it.
 import { Fragment } from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { NETWORK_TERMS, termsAddress, termsParts, type TermsDocument } from '@/lib/network-terms'
 
 const NAME_FIRST = 'Accounting'

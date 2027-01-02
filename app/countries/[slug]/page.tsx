@@ -9,7 +9,7 @@
 // Ethiopia included. On EthioTax (already the Ethiopia platform) every
 // /countries address forwards (308) to the EthioTax home. A researched
 // country that is not shown forwards to /countries. No device storage.
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import type { Metadata } from 'next'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { ownerCanonical } from '@/lib/canonical'

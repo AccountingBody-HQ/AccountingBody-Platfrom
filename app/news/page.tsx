@@ -3,7 +3,7 @@
 // and the list of corrections lead to it. A failed read is an error page, never "not found". No device storage,
 // nothing of a visitor is read.
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { notFound } from 'next/navigation'
 import { NewsList } from '@/components/news/News'
 import { PageHeader } from '@/components/page/PageHeader'

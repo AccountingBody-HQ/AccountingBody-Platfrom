@@ -139,7 +139,8 @@ describe('no Google tag or ad code before consent (app/layout.tsx)', () => {
   it('renders no AdSense script and no GTM noscript frame on the server', () => {
     expect(layout).not.toContain('adsbygoogle')
     expect(layout).not.toContain('pagead2.googlesyndication.com')
-    expect(layout).not.toMatch(/<noscript/)
+    // SP1: the one noscript keeps the cookie notice away where nothing could answer it; it asks for nothing.
+    expect(layout.match(/<noscript>.*<\/noscript>/g)).toEqual(["<noscript><style>{'#cookie-banner{display:none}'}</style></noscript>"])
     expect(layout).not.toContain('googletagmanager.com/ns.html')
     // the site-verification meta tag (no request) stays
     expect(layout).toContain('<meta name="google-adsense-account" content={process.env.NEXT_PUBLIC_ADSENSE_ID} />')
@@ -147,7 +148,7 @@ describe('no Google tag or ad code before consent (app/layout.tsx)', () => {
   it('passes the brand and both public ids to the banner, placed right after the skip link', () => {
     // PRIV-3 S1: the AdSense id comes from the one helper the cookie page also uses.
     expect(layout).toMatch(/<CookieConsent gtmId=\{GTM_ID \?\? ''\} adsenseId=\{adsenseClientId\(\)\} isEthioTax=\{isEthioTax\} \/>/)
-    expect(layout).toContain("import { adsenseClientId } from '@/lib/consent'")
+    expect(layout).toContain("import { CONSENT_EARLY, adsenseClientId } from '@/lib/consent'")
     expect(layout.match(/<CookieConsent\b/g)).toHaveLength(1)
     const skip = layout.indexOf('Skip to main content')
     const banner = layout.indexOf('<CookieConsent')

@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 
 // ── Full section — used on study, practice questions, mock exams, firms & freelancers ──
 

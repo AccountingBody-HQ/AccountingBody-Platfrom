@@ -9,7 +9,7 @@ const read = (p: string) => readFileSync(p, 'utf8')
 describe('SR-1 Back returns to the same place', () => {
   it('the root <html> has no smooth-scroll class', () => {
     const layout = read('app/layout.tsx')
-    expect(layout).toContain(`<html lang="en-GB" data-brand={isEthioTax ? 'ethiotax' : undefined}>`)
+    expect(layout).toContain(`<html lang="en-GB" data-brand={isEthioTax ? 'ethiotax' : undefined} suppressHydrationWarning>`)
     const cls = ['scroll', 'smooth'].join('-') // spelled in parts, so Tailwind does not generate the utility from this file
     expect(layout).not.toContain(cls)
   })

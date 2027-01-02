@@ -1,6 +1,6 @@
 // app/privacy-policy/page.tsx
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { headers } from 'next/headers'
 import { ownerCanonical } from '@/lib/canonical'
 import { LegalText } from '@/components/NetworkTermsPage'

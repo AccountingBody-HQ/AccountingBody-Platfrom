@@ -3,7 +3,7 @@
 
 import { lessonsBefore } from '@/lib/lesson-numbers'
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { LessonStatusDot, ResetProgressButton, ResetChapterButton } from '@/components/course/ProgressTracker'
 
 interface Lesson {

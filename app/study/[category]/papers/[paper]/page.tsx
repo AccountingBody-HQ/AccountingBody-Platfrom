@@ -2,7 +2,7 @@
 // of each topic and the practice sets, all found from the paper's topic list
 // (lib/papers.ts). Hidden papers and unknown addresses answer 404. The
 // canonical address is Accounting Body's (both sites show the page).
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { PageHeader } from '@/components/page/PageHeader'
