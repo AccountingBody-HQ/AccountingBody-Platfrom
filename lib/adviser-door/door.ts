@@ -17,6 +17,7 @@
 //     TD5: and laying a FINISHED piece of work, which that check has passed, on the owner's shelf, and reading how it went. He publishes it or sends it back;
 //     DS1: the ADVISER'S DESK (lib/adviser-desk/desk.ts): what waits in the team's area as numbers, one employer's listing without
 //     its sender, a written check beside it, and approving a genuine one, which needs a SECOND switch of the owner;
+//     DS2: the open screens read by named columns, numbers of the others, and a recommendation left for the owner;
 //   - every request is WRITTEN DOWN FIRST (public.adviser_acts; a request's name stands once), then done, then answered
 //     in the post box beside the request;
 //   - at most DOOR_LIMITS.hour acts an hour and DOOR_LIMITS.day a day.
@@ -26,7 +27,8 @@
 // screen by screen). The answers about listings are sealed for the adviser alone (lib/adviser-desk/seal.ts).
 // The text of an answer is not kept in the record, only its fingerprint.
 import { NextRequest, NextResponse } from 'next/server'
-import { deskForTheDoor, isChecked, VERDICTS, DESK_LIMITS } from '@/lib/adviser-desk/desk'
+import { deskForTheDoor, isArea, isChecked, VERDICTS, DESK_LIMITS } from '@/lib/adviser-desk/desk'
+import { NOTE_LIMITS } from '@/lib/adviser-desk/notes'
 import { isSealKey, sealFor } from '@/lib/adviser-desk/seal'
 import { MAX_ANSWER_CHARS } from '@/lib/content-studio/config'
 import { studioForTheDoor } from '@/lib/content-studio/http'
@@ -43,7 +45,7 @@ import { openRequests, requestText, writeAnswer } from './box'
 
 /** TD2: the three tools of the Course Planner the door may ask, each by its own way past the sign-in check. TD3: and the News desk, for its DRAFTS alone. TD4: and the Content Studio, to READ alone. TD5: and its shelf, where finished work waits for the owner. DS1: and the adviser's desk. */
 export type DoorTool = 'lessons' | 'assessments' | 'quality' | 'news' | 'studio' | 'shelf' | 'desk'
-type FieldName = 'key' | 'job' | 'text' | 'check' | 'section' | 'block' | 'was' | 'now' | 'chapters' | 'id' | 'mark' | 'item' | 'answer' | 'of' | 'title' | 'summary' | 'texts' | 'group' | 'offset' | 'q' | 'what' | 'noteId' | 'kind' | 'ask' | 'seal' | 'verdict' | 'reason' | 'checked'
+type FieldName = 'key' | 'job' | 'text' | 'check' | 'section' | 'block' | 'was' | 'now' | 'chapters' | 'id' | 'mark' | 'item' | 'answer' | 'of' | 'title' | 'summary' | 'texts' | 'group' | 'offset' | 'q' | 'what' | 'noteId' | 'kind' | 'ask' | 'seal' | 'verdict' | 'reason' | 'checked' | 'area' | 'find' | 'line'
 /** Every act: the tool it asks, the action it is (null: the tool is only read), the request's own fields beside "act" (and "course", which a news item and the Studio have not), and what is added that the caller never says. */
 const ACTS = {
   'lessons.read': { tool: 'lessons', action: null, fields: [] },
@@ -84,6 +86,11 @@ const ACTS = {
   'desk.listing': { tool: 'desk', action: 'listing', fields: ['id', 'seal'] },
   'desk.advise': { tool: 'desk', action: 'advise', fields: ['id', 'mark', 'verdict', 'reason', 'checked'] },
   'desk.approve': { tool: 'desk', action: 'approve', fields: ['id', 'mark'] },
+  'desk.totals': { tool: 'desk', action: 'totals', fields: ['seal'] },
+  'desk.list': { tool: 'desk', action: 'list', fields: ['area', 'offset', 'find', 'seal'] },
+  'desk.item': { tool: 'desk', action: 'item', fields: ['area', 'id', 'seal'] },
+  'desk.note': { tool: 'desk', action: 'note', fields: ['area', 'id', 'line'] },
+  'desk.notes': { tool: 'desk', action: 'notes', fields: [] },
 } as const satisfies Record<string, { tool: DoorTool; action: string | null; fields: readonly FieldName[]; more?: Record<string, unknown> }>
 export type DoorAct = keyof typeof ACTS
 export const DOOR_ACTS = Object.keys(ACTS) as readonly DoorAct[]
@@ -133,6 +140,9 @@ const FORM: Readonly<Record<FieldName, (v: unknown) => boolean>> = {
   verdict: v => VERDICTS.some(x => x === v),
   reason: v => typeof v === 'string' && v.trim().length >= 10 && v.length <= DESK_LIMITS.reason,
   checked: isChecked,
+  area: isArea,
+  find: v => typeof v === 'string' && v.length <= 100,
+  line: v => typeof v === 'string' && v.trim().length >= 10 && v.length <= NOTE_LIMITS.line,
   texts: v => Array.isArray(v) && v.length > 0 && v.length <= 600 && v.every(t => typeof t === 'object' && t !== null && Object.keys(t).sort().join() === 'at,text' && typeof t.at === 'string' && /^[a-z-]{1,40}(\.[a-z0-9]{1,8}){1,3}$/.test(t.at) && typeof t.text === 'string' && t.text.length <= 4000),
 }
 export interface DoorRequest { act: DoorAct; /** null: an act of the News desk, the Studio or the adviser's desk. */ course: string | null; fields: Partial<Record<FieldName, unknown>> }

@@ -9,6 +9,8 @@ import { requireAdmin } from "@/lib/admin-auth"
 import { NOT_A_LESSON_ITEM } from "@/lib/course-kinds"
 import { waitingItems } from "@/lib/admin-waiting"
 import { contentWaiting, countsOf } from "@/lib/content-waiting"
+import { DeskNotes } from "@/components/roodber8/DeskCards"
+import { openNotes } from "@/lib/adviser-desk/notes"
 import { keysEnding } from "@/lib/site-settings"
 import { CONFIRMED_ONLY, waitingCount } from "@/lib/waiting-counts"
 import { londonDate } from "@/lib/admin-records"
@@ -155,7 +157,7 @@ async function getStats() {
 
 export default async function AdminCommandCentre() {
   await requireAdmin()
-  const stats = await getStats()
+  const [stats, notes] = await Promise.all([getStats(), openNotes()])
 
   const STAT_CARDS = [
     {
@@ -307,6 +309,9 @@ export default async function AdminCommandCentre() {
           </ul>
         )}
       </section>
+
+      {/* DS2: what the adviser recommends; nothing is shown when there is nothing */}
+      <DeskNotes notes={notes} />
 
       {/* Stat Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">

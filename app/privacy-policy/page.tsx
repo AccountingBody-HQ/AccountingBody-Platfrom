@@ -9,7 +9,7 @@ import { ET_OPERATOR_SENTENCE, ET_OPERATOR_SHOWN } from '@/lib/et-operator'
 export async function generateMetadata(): Promise<Metadata> {
   return {
     title: 'Privacy Policy',
-    description: 'How we collect, use, and protect your personal data. Last updated January 2027.',
+    description: 'How we collect, use, and protect your personal data. Last updated December 2026.',
     ...ownerCanonical('accountingbody', '/privacy-policy'),
   }
 }
@@ -43,7 +43,7 @@ export default async function PrivacyPolicyPage() {
         ...(isEthioTax ? [] : ['Contributor Network: your contact details, country and city, your studies or work, qualifications and topics, so we can review your application and contact you about contributing.']),
         'Job seekers: your contact details, experience, the roles you want and your biography, so we can match you with roles. Please do not include health, religion or other sensitive details.',
         'Freelancing Pathways: your contact details, experience and your statement, so we can read your registration of interest and contact you about freelancing and our network. Please do not include health, religion or other sensitive details.',
-        'Employers: your company, name, e-mail, phone and the role details, so we can run the search or post the job. Before a job post goes live we check it, and we may use an AI assistant for that. It is given the post without your name, your phone number and your e-mail address; of the address it sees only the part that names your company. It never refuses a post: a person decides that.',
+        'Employers: your company, name, e-mail, phone and the role details, so we can run the search or post the job.',
         'Saved jobs: a random code in a cookie (ab_vid) and the jobs you saved. It does not identify you by name.',
         'Practice progress: kept only on your device, and never sent to us.',
         'Security and running the site: our providers process your IP address and browser details to stop spam and keep the site working. Error reports have personal details removed.',
@@ -122,7 +122,7 @@ export default async function PrivacyPolicyPage() {
         <div className="container-site relative z-10">
           <span className="eyebrow text-gold-400 mb-4 block">Legal</span>
           <h1 className="font-display text-white mb-3 leading-tight">Privacy Policy</h1>
-          <p className="text-white/70 text-sm">Last updated: January 2027</p>
+          <p className="text-white/70 text-sm">Last updated: December 2026</p>
         </div>
       </section>
 

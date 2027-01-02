@@ -11,7 +11,7 @@ import {
   NotesToggleButton, DeleteJobButton, JobTold,
 } from '@/components/roodber8/JobAdminActions'
 import JobReading from '@/components/roodber8/JobReading'
-import ClaudeCheck from '@/components/roodber8/ClaudeCheck'
+import { DeskCheck } from '@/components/roodber8/DeskCards'
 import { newestAdvice, type Advice } from '@/lib/adviser-desk/desk'
 import { listingMark } from '@/lib/adviser-desk/listing'
 import { CHECK_CARD } from '@/lib/adviser-desk/wording'
@@ -320,7 +320,7 @@ export default async function AdminJobsPage({
                         <div className="mt-2"><JobTold id={job.id} status={job.status} emailedAt={job.decision_emailed_at ?? null} decidedAt={job.status === 'active' ? job.published_at : job.updated_at} /></div>
                       )}
                       {(job.source === 'employer' || job.source === 'manual' || job.status === 'pending_approval') && <JobReading job={job} open={job.status === 'pending_approval'} />}
-                      {checks?.has(job.id) && <ClaudeCheck check={checks.get(job.id)!} mark={marks.get(job.id) ?? ''} waits={job.status === 'pending_approval'} />}
+                      {checks?.has(job.id) && <DeskCheck check={checks.get(job.id)!} mark={marks.get(job.id) ?? ''} waits={job.status === 'pending_approval'} />}
                       {checks === null && job.source === 'employer' && job.status === 'pending_approval' && <p className="text-xs mt-2" style={{ color: '#fbbf24' }}>{CHECK_CARD.notRead}</p>}
                     </div>
 

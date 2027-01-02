@@ -3,7 +3,7 @@ import type { Job } from '@/lib/jobs'
 import { countriesNamed } from '@/lib/employer-job-details'
 import { ERASED_EMAIL } from '@/lib/erased-person'
 
-export const FREE_MAIL = /@(?:gmail|googlemail|yahoo|ymail|hotmail|outlook|live|icloud|aol|proton(?:mail)?|gmx|mail)\.[a-z]{2,3}(?:\.[a-z]{2})?$/i
+export const FREE_MAIL = /@(?:(?:gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|icloud|me|mac|aol|proton(?:mail)?|pm|gmx|mail|yandex|zoho(?:mail)?|tuta(?:nota|mail)?|fastmail|hushmail|inbox|qq|163|126|web|libero|laposte|orange|wanadoo|free|btinternet|virginmedia|talktalk|ntlworld|comcast|verizon|att|sbcglobal|bellsouth)\.(?:[a-z]{2,4})(?:\.[a-z]{2})?|sky\.com|blueyonder\.co\.uk)$/i
 /** It speaks of a fee, or asks for a passport or bank details. */
 export const ASKS_MONEY = /\b(?:registration|training|processing|admin(?:istration)?|starter|joining) fees?\b|\bpay (?:a|the) (?:deposit|fee)\b|\bsend (?:us )?(?:your )?(?:passport|bank details)\b/i
 export const hostOf = (v: string | null | undefined): string | null => { try { const u = new URL(String(v)); return /^https?:$/.test(u.protocol) ? u.hostname.replace(/^www\./, '').toLowerCase() : null } catch { return null } }

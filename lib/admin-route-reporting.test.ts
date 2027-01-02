@@ -821,7 +821,8 @@ describe('admin route sources', () => {
     // TD1A: 113 → 114 — the owner's switch of the adviser's door that could not be changed.
     // TD5: 114 → 115 — the shelf of the Content Studio that could not be read or written.
     // DS1: 115 → 118 — the adviser's desk: a number, the job sources and an act that could not be read or done.
-    expect(calls).toHaveLength(118)
+    // DS2: 118 → 121 — the adviser's recommendations that could not be read, or put away; an approval whose answer was lost.
+    expect(calls).toHaveLength(121)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {

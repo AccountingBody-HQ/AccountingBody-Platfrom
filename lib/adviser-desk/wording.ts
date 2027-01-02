@@ -12,6 +12,8 @@ export const DESK_WORDING = {
   enough: 'Five listings were approved here within a day: no more today. The owner can approve it himself.',
   stops: 'The site itself sees something against this listing: a person must look at it first. Nothing was approved.',
   held: 'The firm carries the sender\'s own name, so nothing of the listing is shown here: it is for the owner to read.',
+  noItem: 'There is no such item in this area.',
+  notesFull: 'Fifty notes stand for the owner already: no more until he has put some away.',
   wrong: 'Something went wrong. It is not known whether anything was done: read again before you ask again.',
   // The stops: what the site itself sees, whatever a check says.
   stopPerson: 'The sender\'s details were taken off this listing, or none are there.',
@@ -36,10 +38,22 @@ export const CHECK_POINT_NAMES = Object.keys(CHECK_POINTS) as readonly CheckPoin
 
 /** On the card of a listing. */
 export const CHECK_CARD = {
-  title: 'Claude\'s check',
+  title: 'The team\'s check',
   verdict: { approve: 'Genuine: approve it', reject: 'Not genuine: refuse it', ask: 'Look at this one yourself' } as Record<string, string>,
   ok: { yes: 'Yes', no: 'No', unsure: 'Not sure' } as Record<string, string>,
   changed: 'The listing was changed after this check: the check is about the earlier text.',
   notRead: 'Whether there is a check could not be read just now. Load the page again.',
   yours: 'The decision is yours: the buttons work as always.',
+} as const
+
+/** The notes on the Command Centre (DS2). */
+export const NOTES_CARD = {
+  title: 'The team recommends',
+  help: 'What the team found while reading the admin. Nothing was changed: open it, decide, then put the note away.',
+  open: 'Open it',
+  away: 'Put away',
+  notAway: 'The note could not be put away. Try again.',
+  gone: 'This note was put away already.',
+  notRead: 'The team\'s notes could not be read just now. Load the page again.',
+  area: { articles: 'Article', questions: 'Question set', courses: 'Course', scholarships: 'Scholarship', providers: 'Job source', books: 'Book', newsletter: 'Newsletter issue' } as Record<string, string>,
 } as const
