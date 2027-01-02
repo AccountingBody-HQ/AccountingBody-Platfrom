@@ -9,7 +9,7 @@ import { londonField } from '@/lib/london-time'
 import { TOPICS, TOPIC_WORDS, topicsSaid, type Topic } from '@/lib/newsletter-topics'
 
 type Site = keyof typeof SITE_NAMES
-export type Running = { id: string; platform: Site; subject: string; total: number; sent: number; failed: number; /** FN1: the timetable has left it to a person. */ asks?: boolean }
+export type Running = { id: string; platform: Site; subject: string; total: number; sent: number; failed: number; /** FN1: the timetable has left it to a person. */ asks?: boolean; /** SM1: one e-mail was on its way too long ago: whether it went is a question for a person. */ question?: boolean }
 /** A draft that the team opens again from the list. */
 export type Opened = { id: string; platform: Site; subject: string; text: string; tested: boolean; hash: string; /** MK1: what it covers; empty: everything */ topics?: Topic[] | null; /** MK2: when it begins by itself */ begin?: string | null }
 type Why = 'refused' | 'link' | 'elsewhere' | 'day' | 'quota' | 'month' | 'unsure' | 'unclear' | 'busy' | 'key' | null
@@ -185,8 +185,10 @@ export default function NewsletterIssue({ confirmed, pressed, stated, unproven, 
       if (stopAsked.current) return
       if (!res.ok) { setSend({ ...now, state: 'stopped', why: null }); setSaid({ words: res.error ?? 'This step did not end.', bad: true }); return }
       const d = (await res.json()) as { state: 'more' | 'stopped' | 'done'; why: Why; back?: string | null; who?: string | null; sent: number; failed: number }
-      now = { ...now, sent: d.sent, failed: d.failed }
-      setSend({ ...now, asks: false, state: d.state, why: d.state === 'stopped' ? d.why : null, who: d.state === 'stopped' ? d.who ?? null : null })
+      // SM1: what the page says of the next half hour follows the record: only a send that moved on is carried on by itself, and an open question waits for a person.
+      const moved = d.sent + d.failed > now.sent + now.failed
+      now = { ...now, sent: d.sent, failed: d.failed, asks: moved ? false : now.asks, question: d.state === 'stopped' && d.why === 'unsure' }
+      setSend({ ...now, state: d.state, why: d.state === 'stopped' ? d.why : null, who: d.state === 'stopped' ? d.who ?? null : null })
       if (d.state === 'done') { fresh(); router.refresh(); setSaid({ words: `Sent. ${d.sent.toLocaleString('en-GB')} e-mails went out${d.failed ? `; ${d.failed} ${d.failed === 1 ? 'address was' : 'addresses were'} stepped over` : ''}.`, bad: false }); return }
       // A send that waits for room is no fault: it is said in the calm colour, and the page's numbers are read again.
       if (d.state === 'stopped') { if (WAITS.includes(d.why)) router.refresh(); setSaid({ words: stopWords(d.why, d.sent, now.total, d.back ?? null, d.failed), bad: !WAITS.includes(d.why) }); return }
@@ -285,7 +287,7 @@ export default function NewsletterIssue({ confirmed, pressed, stated, unproven, 
             )}
             {halting && <p className="text-sm" style={{ color: '#8a98b3' }}>Stopping. Keep this page open.</p>}
             {/* NL6: a send can wait for days. Meanwhile another issue can be written, and every other send has its own link. */}
-            {send.state === 'stopped' && !busy && !halting && <p className="text-xs mt-4" style={{ color: '#cbd5e1' }}>{send.asks ? <>This send waits for you: the mail service did not take several addresses one after another, or it was left here before sends went on by themselves. &ldquo;Go on&rdquo; tries the next address; &ldquo;Stop this send&rdquo; ends it.</> : <>This send goes on by itself within half an hour, as soon as it can; &ldquo;Go on&rdquo; does it now.</>} <a href="?write=1" className="underline" style={{ color: '#e8b030' }}>Write another issue</a> (one send per site at a time).</p>}
+            {send.state === 'stopped' && !busy && !halting && <p className="text-xs mt-4" style={{ color: '#cbd5e1' }}>{send.question ? <>This send waits for you: one e-mail was on its way when it stopped, and whether it went is not known.{send.why !== 'unsure' && <> &ldquo;Go on&rdquo; asks what to do with that address.</>}</> : send.asks ? <>This send waits for you: the mail service did not take several addresses one after another, or it was left here before sends went on by themselves. &ldquo;Go on&rdquo; tries the next address; &ldquo;Stop this send&rdquo; ends it.</> : <>This send goes on by itself within half an hour, as soon as it can; &ldquo;Go on&rdquo; does it now.</>} <a href="?write=1" className="underline" style={{ color: '#e8b030' }}>Write another issue</a> (one send per site at a time).</p>}
             {others.length > 0 && (
               <ul className="text-xs mt-3 flex flex-col gap-1" style={{ color: '#cbd5e1' }}>
                 {others.map(w => <li key={w.id}>Also under way: &ldquo;{w.subject}&rdquo; to {SITE_NAMES[w.platform]}, {w.sent.toLocaleString('en-GB')} of {w.total.toLocaleString('en-GB')} sent. <a href={`?send=${w.id}`} className="underline" style={{ color: '#e8b030' }}>Open this send<span className="sr-only"> ({w.subject})</span></a></li>)}

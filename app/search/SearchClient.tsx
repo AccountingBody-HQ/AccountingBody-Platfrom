@@ -512,7 +512,7 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
                             <path strokeLinecap="round" strokeWidth="1.5" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                           </svg>
                         </div>
-                        <h2 className="font-display text-xl text-navy-950 mb-2">{problem === 'busy' ? 'Too many searches in one minute' : problem ? 'The search did not work just now' : <>{activeType === 'all' && jobs.length > 0 ? 'No study material' : NOTHING[none ? 'all' : activeType]} for &ldquo;{query}&rdquo;</>}</h2>
+                        <h2 className="font-display text-xl text-navy-950 mb-2">{problem === 'busy' ? 'Too many searches in one minute' : problem ? 'The search did not work just now' : <>{activeType === 'all' && jobs.length > 0 ? 'No study material' : NOTHING[none ? 'all' : activeType]} for <span translate="no">&ldquo;{query}&rdquo;</span></>}</h2>
                         <p className="text-slate-500 text-sm max-w-sm mx-auto mb-6" role={problem ? 'alert' : undefined}>
                           {problem === 'busy' ? 'Please wait a minute, then try again.' : problem ? 'It could not be finished. Please check your connection and try again in a moment, or browse by qualification.' : activeType === 'all' && jobs.length > 0 ? 'The jobs that match are on this page. For study material, try a shorter term or browse by qualification.' : 'Try a shorter term, check your spelling, or browse by qualification.'}
                         </p>
@@ -535,7 +535,7 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
                         <p className="text-sm text-slate-500 mb-5">
                           <span className="font-semibold text-navy-950">{displayed.length}</span>{' '}
                           result{displayed.length !== 1 ? 's' : ''} for{' '}
-                          <span className="font-semibold text-navy-950">&ldquo;{query}&rdquo;</span>
+                          <span translate="no" className="font-semibold text-navy-950">&ldquo;{query}&rdquo;</span>
                         </p>
                         {problem && (
                           <p className="text-sm text-slate-700 mb-5" role="alert">

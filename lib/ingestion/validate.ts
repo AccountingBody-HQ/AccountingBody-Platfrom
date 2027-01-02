@@ -76,8 +76,8 @@ function weigh(title: string, description: string): RelevanceExplanation {
   const titleMatches = found(title), descriptionMatches = found(description), strong = (list: string[]) => list.filter(k => !isWide(k)).length
   const say = (relevant: boolean, decidedBy: RelevanceExplanation['decidedBy']) => ({ relevant, titleMatches, descriptionMatches, decidedBy })
   const plain = normaliseForMatching(title)
-  // FN1: the role stands before a dash, a bracket or a bar; what follows is the employer, the team or the place.
-  const first = normaliseForMatching(title.split(/\s[-–—|]\s|[(|:,]/)[0] ?? '').replace(/\blegal cashier/g, 'accounts clerk').replace(/\bsolicitor\W?s?\W? accounts\b/g, 'accounts')
+  // FN1: the role stands before a dash, a bracket or a bar (SM1: or before "at", "for" and "with"); what follows is the employer, the team or the place.
+  const first = normaliseForMatching(title.split(/\s[-–—|]\s|[(|:,]|\s(?:at|for|with)\s/i)[0] ?? '').replace(/\b(?:legal|solicitor\W?s?\W?) cashier/g, 'accounts clerk').replace(/\bpurchasing ledger/g, 'purchase ledger').replace(/\bsolicitor\W?s?\W? accounts\b/g, 'accounts')
   if (OUR_ROLE.test(first) && !OTHER_TRADE.test(first) && !OTHER_TRADE_OUTRIGHT.test(first)) return say(true, 'title')
   if (OTHER_TRADE_OUTRIGHT.test(plain)) return say(false, 'none')
   if (titleMatches.some(k => !isWide(k) || TITLE_DECIDES.has(k))) return say(true, 'title')

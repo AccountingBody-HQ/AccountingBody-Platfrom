@@ -18,14 +18,14 @@ export const WELCOME_PLACES: Record<NewsletterPlatform, readonly { name: string;
   et: [
     { name: 'ETICPA study', path: '/study/eticpa', more: 'the modules of each level, free to read' },
     { name: 'Mock exams', path: '/study/mock-exams', more: 'try yourself before the day' },
-    { name: 'Scholarships', path: '/scholarships', more: 'those that are open for applications' },
+    { name: 'Scholarships', path: '/scholarships', more: 'funding for study at home and abroad, with how and when to apply' },
   ],
 }
 
 export const WELCOME_WORDS = {
   subject: (site: string) => `Welcome to ${site}: you are on the list`,
   heading: 'You are on the list.',
-  text: 'Thank you for confirming. We write at most once a week, about jobs, study and exams, news and scholarships. You get all of it unless you choose.',
+  text: 'Thank you for confirming. We write about once a week, on jobs, study and exams, news and scholarships. You get all of it unless you choose.',
   choose: 'Choose what we send you',
   places: 'Three good places to start:',
   why: (domain: string) => `You get this e-mail because you have just confirmed your subscription at ${domain}.`,

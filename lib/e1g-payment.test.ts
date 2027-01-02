@@ -5,7 +5,7 @@ import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 type Row = Record<string, unknown>
-const w = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], down: false, mails: [] as { to: string; key?: string }[], keys: new Set<string>(), refuse: '' as string, reports: [] as string[] }))
+const w = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], down: false, mails: [] as { to: string; key?: string }[], keys: new Set<string>(), refuse: '' as string, reports: [] as string[], each: null as (() => void) | null }))
 vi.mock('resend', () => ({ Resend: class { emails = { send: async (m: { to: string }, o?: { idempotencyKey?: string }) => {
   if (w.refuse && m.to === w.refuse) return { data: null, error: { name: 'application_error', statusCode: 500 } }
   if (o?.idempotencyKey && w.keys.has(o.idempotencyKey)) return { data: { id: 'same' }, error: null }   // one key, one e-mail
@@ -16,6 +16,7 @@ vi.mock('@/lib/report-error', () => ({ reportServerError: (label: string, _e: un
 vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => ({ from: () => {
   const tests: ((r: Row) => boolean)[] = []; let change: Row | null = null
   const run = () => {
+    w.each?.()
     if (w.down) return { data: null, error: { code: '57014' } }
     const rows = w.rows.filter(r => tests.every(t => t(r))); if (change) rows.forEach(r => Object.assign(r, change))
     return { data: rows[0] ? { ...rows[0] } : null, error: null }
@@ -31,7 +32,7 @@ const send = async (event: 'order_created' | 'order_refunded' = 'order_created',
   const { POST } = await import('@/app/api/jobs/employer/webhook/route')
   return (await POST(new NextRequest('https://accountingbody.com/api/jobs/employer/webhook', { method: 'POST', body: raw, headers: { 'X-Signature': createHmac('sha256', 'webhook-test-value').update(raw).digest('hex'), 'X-Event-Name': event } }))).status
 }
-beforeEach(() => { vi.stubEnv('LEMONSQUEEZY_WEBHOOK_SECRET', 'webhook-test-value'); vi.stubEnv('RESEND_API_KEY', 're_test'); vi.stubEnv('ADMIN_EMAIL', 'team@example.com'); vi.spyOn(console, 'error').mockImplementation(() => {}); Object.assign(w, { rows: [listing()], down: false, mails: [], refuse: '', reports: [] }); w.keys.clear() })
+beforeEach(() => { vi.stubEnv('LEMONSQUEEZY_WEBHOOK_SECRET', 'webhook-test-value'); vi.stubEnv('RESEND_API_KEY', 're_test'); vi.stubEnv('ADMIN_EMAIL', 'team@example.com'); vi.spyOn(console, 'error').mockImplementation(() => {}); Object.assign(w, { rows: [listing()], down: false, mails: [], refuse: '', reports: [], each: null }); w.keys.clear() })
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks() })
 const went = () => w.mails.map(m => m.to)
 
@@ -55,7 +56,7 @@ describe('a paid order', () => {
     expect([went(), w.reports]).toEqual([[], []])
   })
   it('a database that does not answer is not "done": the message is wanted again', async () => {
-    w.down = true; expect(await send()).toBe(500); expect([w.mails, w.reports]).toEqual([[], ['payment notice failed [4242]']])
+    w.down = true; expect(await send()).toBe(500); expect([w.mails, w.reports]).toEqual([[{ to: 'team@example.com', key: 'money/message-not-worked-through/4242/order_created' }], ['payment notice failed [4242]']]); expect(await send()).toBe(500); expect(w.mails).toHaveLength(1)
     w.down = false; expect(await send()).toBe(200); expect(w.rows[0].payment_status).toBe('paid')
   })
   it('money for a listing that waits for none, or that names none, is told to a person with the order, and changes nothing', async () => {
@@ -76,6 +77,20 @@ describe('FN1: money that a person has to look at', () => {
   it('a refund that comes before its payment is asked for again until the payment is in, and then closes the listing', async () => {
     expect(await send('order_refunded')).toBe(500); expect(w.rows[0]).toMatchObject({ status: 'pending_payment', payment_status: 'pending' }); expect(w.mails.map(m => m.key)).toEqual(['money/refund-before-its-payment/4242'])
     expect(await send()).toBe(200); expect(w.rows[0].payment_status).toBe('paid'); expect(await send('order_refunded')).toBe(200); expect(w.rows[0]).toMatchObject({ status: 'closed', payment_status: 'refunded' })
+  })
+  it('SM1: a payment that is written in the moment between the two questions does not hide the refund', async () => {
+    for (const before of [1, 2, 3]) {   // the payment arrives just before the first, second, … question of the refund's message
+      let asked = 0; Object.assign(w, { rows: [listing()], mails: [], each: () => { if (++asked === before) Object.assign(w.rows[0], { status: 'pending_approval', payment_status: 'paid', stripe_payment_intent_id: '4242', stripe_session_id: '4242' }) } }); w.keys.clear()
+      const first = await send('order_refunded'); w.each = null; if (first === 500) await send('order_refunded')   // the service sends it again
+      expect([before, w.rows[0].status, w.rows[0].payment_status]).toEqual([before, 'closed', 'refunded'])
+    }
+  })
+  it('SM1: an order that is not paid is told to a person, one that failed is not; a second part of the money is a second letter', async () => {
+    for (const status of ['pending', 'fraudulent', 'failed', undefined]) expect(await send('order_created', { status })).toBe(200)
+    expect(w.mails.map(m => m.key)).toEqual(['money/order-that-is-not-paid/4242/pending', 'money/order-that-is-not-paid/4242/fraudulent', 'money/order-that-is-not-paid/4242']); expect(w.rows[0].payment_status).toBe('pending')
+    w.mails = []; w.rows = [listing({ status: 'active', payment_status: 'paid', stripe_payment_intent_id: '4242' })]
+    for (const refunded_amount of [1000, 1000, 2500]) expect(await send('order_refunded', { status: 'partial_refund', refunded_amount })).toBe(200)
+    expect(w.mails.map(m => m.key)).toEqual([1000, 2500].map(n => `money/part-of-a-payment-refunded/4242/${n}`))
   })
 })
 

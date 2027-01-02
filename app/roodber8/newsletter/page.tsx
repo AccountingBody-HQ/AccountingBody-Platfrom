@@ -8,7 +8,7 @@ import IssueCame from '@/components/roodber8/IssueCame'
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
 import { londonDate } from '@/lib/admin-records'
-import { ISSUE_COLUMNS, countConfirmed, countOnStatement, countPressed, countUnproven, dayLoad, isIssueId, londonTime, type IssueRow } from '@/lib/newsletter-send'
+import { ISSUE_COLUMNS, countConfirmed, countOnStatement, countPressed, countUnproven, dayLoad, isIssueId, londonTime, PENDING_SAFE_MS, type IssueRow } from '@/lib/newsletter-send'
 import { SITE_NAMES, stateWords } from '@/lib/newsletter-words'
 import { keptTopics, topicsSaid } from '@/lib/newsletter-topics'
 import { firstWords } from '@/lib/first-words'
@@ -32,7 +32,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
   const kept = isIssueId(draft) ? issues.find(issue => issue.id === draft && (issue.state === 'draft' || issue.state === 'tested')) : undefined
   const opened: Opened | null = kept ? { id: kept.id, platform: kept.platform, subject: kept.subject, text: kept.body, tested: kept.state === 'tested', hash: kept.body_hash, topics: keptTopics(kept.topics), begin: kept.begin_at ?? null } : null
   const open = write === '1' || kept ? undefined : under.find(issue => isIssueId(send) && issue.id === send) ?? under[0]
-  const running: Running | null = open ? { id: open.id, platform: open.platform, subject: open.subject, total: open.total, sent: open.sent, failed: open.failed, asks: !open.moved_at } : null
+  const running: Running | null = open ? { id: open.id, platform: open.platform, subject: open.subject, total: open.total, sent: open.sent, failed: open.failed, asks: !open.moved_at, question: !!open.pending_at && now - Date.parse(open.pending_at) > PENDING_SAFE_MS } : null
   const waiting: Waiting[] = under.filter(issue => issue.id !== open?.id).map(issue => ({ id: issue.id, platform: issue.platform, subject: issue.subject, total: issue.total, sent: issue.sent }))
 
   return (

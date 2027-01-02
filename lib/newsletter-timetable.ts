@@ -25,6 +25,9 @@ export const STEPS_MOST = 3
 /** An issue whose time passed longer ago than this does not begin late by itself: the site was down, and its words may be old. FN1: counted from the last run that looked at it, so that one which waits for room, or for another send, keeps its time. */
 export const TOO_LATE_MS = 6 * 60 * 60 * 1000
 
+/** SM1: and a wait has an end too: two days after its time an issue no longer begins by itself, whatever held it. Room comes back within one day; what holds it longer is a send that waits for a person. */
+export const WAIT_MOST_MS = 48 * 60 * 60 * 1000
+
 export type TimetableResult = { kind: 'done'; begun: number; moved: number; ended: number; sent: number; asks: number; late: number } | { kind: 'server-error' }
 
 export async function runNewsletterTimetable({ supabase, resend, clock = () => new Date(), pause }: { supabase: Db; resend: IssueMailer; clock?: () => Date; pause?: (ms: number) => Promise<void> }): Promise<TimetableResult> {
@@ -39,7 +42,7 @@ export async function runNewsletterTimetable({ supabase, resend, clock = () => n
   }
   const begunNow = new Set<string>()
   for (const issue of (due.data ?? []) as unknown as IssueRow[]) {
-    const late = clock().getTime() - Math.max(Date.parse(issue.begin_at ?? ''), issue.moved_at ? Date.parse(issue.moved_at) : 0) > TOO_LATE_MS
+    const late = clock().getTime() - Math.max(Date.parse(issue.begin_at ?? ''), issue.moved_at ? Date.parse(issue.moved_at) : 0) > TOO_LATE_MS || clock().getTime() - Date.parse(issue.begin_at ?? '') > WAIT_MOST_MS
     const begun = late ? null : await startIssue({ supabase, id: issue.id, seen: issue.body_hash, now: clock(), due: true })
     if (begun?.kind === 'server-error') return { kind: 'server-error' }
     if (begun?.kind === 'started') { tally.begun++; begunNow.add(issue.id); continue }
@@ -58,7 +61,7 @@ export async function runNewsletterTimetable({ supabase, resend, clock = () => n
     // Too late, nobody to write to, or words that no longer fit their test: the time is taken off, and the issue stands as tested.
     tally.late++
     reportServerError('newsletter did not begin at its time', new Error('see the newsletter screen'), { area: 'cron', code: late ? 'late' : begun?.kind })
-    const { error } = await supabase.from('newsletter_sends').update({ begin_at: null }).eq('id', issue.id).eq('state', 'tested').select('id')
+    const { error } = await supabase.from('newsletter_sends').update({ begin_at: null }).eq('id', issue.id).eq('state', 'tested').eq('begin_at', issue.begin_at ?? '').select('id')   // SM1: only the time that was read: one that a person set a moment ago stands
     if (error) {
       console.error('newsletter time not taken off', errorCode(error))
       reportServerError('newsletter time not taken off', error, { area: 'cron' })

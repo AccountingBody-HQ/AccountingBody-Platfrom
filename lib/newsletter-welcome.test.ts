@@ -20,7 +20,7 @@ describe('the letter of welcome', () => {
       expect([sent.length, mail.to, keys[0]]).toEqual([1, 'ada@example.org', { idempotencyKey: `welcome/${U}0001` }])
       const choices = /newsletter\/choices\?token=([^\s"&]+)/.exec(mail.text)?.[1] ?? '', leave = /\/unsubscribe\?token=([^\s"&]+)/.exec(mail.text)?.[1] ?? ''
       expect([await verifyChoicesToken(decodeURIComponent(choices)), await verifyUnsubscribeToken(decodeURIComponent(leave))]).toEqual([{ id: U + '0001', platform }, { id: U + '0001', platform }])
-      for (const form of [mail.html, mail.text]) { expect(form).toContain(choices); expect(form).toContain(leave); expect(form).toContain('at most once a week'); expect(form.toLowerCase()).not.toContain(other) }
+      for (const form of [mail.html, mail.text]) { expect(form).toContain(choices); expect(form).toContain(leave); expect(form).toContain('about once a week'); expect(form.toLowerCase()).not.toContain(other) }
       expect(mail.headers['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click'); expect(mail.headers['List-Unsubscribe']).toContain(`https://${domain}/api/unsubscribe?token=`)
     }
   })
@@ -37,9 +37,9 @@ describe('the letter of welcome', () => {
     told.length = 0; expect(await sendWelcome({ emails: { send: async () => { throw new Error('the line broke') } } }, reader('ab'))).toBe(false); expect(told).toEqual(['newsletter welcome not sent'])
     expect(await sendWelcome({ emails: { send: async () => ({ data: null, error: { name: 'invalid_idempotent_request', statusCode: 409 } }) } }, reader('ab'))).toBe(true)
   })
-  it('the press waits for it, sends it only when the subscription stands, and never to one who is on the list already', () => {
-    const route = readFileSync('app/api/confirm-subscription/route.ts', 'utf8'), at = route.indexOf('const welcome = sendWelcome(')
+  it('the press sends it only when the subscription stands, never to one who is on the list already, and the reader does not wait for it', () => {
+    const route = readFileSync('app/api/confirm-subscription/route.ts', 'utf8'), at = route.indexOf('afterAnswer("welcome-letter", () => sendWelcome(')
     expect(route.split('sendWelcome(').length - 1).toBe(1); expect(at).toBeGreaterThan(route.indexOf('if (again) return')); expect(at).toBeGreaterThan(route.indexOf('if (updateError'))
-    expect(route.indexOf('await welcome\n')).toBeGreaterThan(at)
+    expect(route.indexOf('resend.emails.send(')).toBeGreaterThan(route.indexOf('afterAnswer("team-notice"'))
   })
 })
