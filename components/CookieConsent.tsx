@@ -9,6 +9,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import Link from '@/components/QuietLink'
 import {
+  CONSENT_KEY,
   applyConsent,
   clearGoogleCookies,
   consentReady,
@@ -36,13 +37,31 @@ export default function CookieConsent({ gtmId, adsenseId, isEthioTax }: Props) {
     const stored = readConsent()
     setCurrent(stored)
     if (stored) { applyConsent(stored, { gtmId, adsenseId }); setMode(null) }
+    // SP2: a rejection pressed before this code had come leaves nothing of an earlier acceptance behind.
+    if (stored === 'declined') clearGoogleCookies()
     consentReady()
-    return subscribeConsent((e) => {
+    // SP2: a choice made in another window, or while this page was kept for the back button, counts here too: what was
+    // rejected stops (a page that has loaded it can only stop it by starting clean), and the notice does not ask twice.
+    const elsewhere = () => {
+      const now = readConsent()
+      if (now === null) return
+      setCurrent(now)
+      setMode((m) => (m === 'first' ? null : m))
+      if (now !== 'declined') return
+      clearGoogleCookies()
+      if (thirdPartyLoaded()) window.location.reload()
+    }
+    const onStorage = (e: StorageEvent) => { if (e.key === CONSENT_KEY) elsewhere() }
+    const onShow = (e: PageTransitionEvent) => { if (e.persisted) elsewhere() }
+    window.addEventListener('storage', onStorage)
+    window.addEventListener('pageshow', onShow)
+    const leave = subscribeConsent((e) => {
       if (e !== 'open') return
       returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
       setCurrent(readConsent())
       setMode('settings')
     })
+    return () => { leave(); window.removeEventListener('storage', onStorage); window.removeEventListener('pageshow', onShow) }
   }, [gtmId, adsenseId])
 
   // While the banner shows, keep its height free at the bottom of the page (app/globals.css).

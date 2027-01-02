@@ -748,7 +748,7 @@ const INDIA: Country = {
       {
         body: 'ICAI',
         title: 'CA: Chartered Accountancy Course',
-        text: 'The qualification of the Institute of Chartered Accountants of India, whose members alone may audit financial statements under the law.',
+        text: 'The qualification of the Institute of Chartered Accountants of India, whose members, with a certificate of practice, carry out the audits of financial statements that the law asks for.',
         details: [
           { label: 'Entry', text: 'The Foundation course after school, or straight to Intermediate for graduates who meet the institute\'s marks.' },
           { label: 'Exams', text: 'Three levels: Foundation, Intermediate and Final, with self-paced online modules.' },
@@ -763,7 +763,7 @@ const INDIA: Country = {
         title: 'CMA: Cost and Management Accountant',
         text: 'The qualification of the Institute of Cost Accountants of India, which regulates cost and management accountants under an Act of its own.',
         details: [
-          { label: 'Work', text: 'Members may carry out cost audits; audits of financial statements belong to members of ICAI.' },
+          { label: 'Work', text: 'Members may carry out cost audits; audits of financial statements that the law asks for are for members of ICAI.' },
         ],
         officialUrl: 'https://icmai.in/',
         sources: [ICMAI_IFAC],
@@ -835,7 +835,7 @@ const KENYA: Country = {
     {
       label: 'Regulator',
       summary: 'Institute of Certified Public Accountants of Kenya (ICPAK)',
-      text: 'The Institute of Certified Public Accountants of Kenya (ICPAK) regulates certified public accountants under the Accountants Act, 2008. Kenya has no separate authority for the oversight of auditors.',
+      text: 'The Institute of Certified Public Accountants of Kenya (ICPAK) regulates certified public accountants under the Accountants Act, 2008. The country profile of IFAC names no independent public authority that oversees auditors.',
       sources: [IFAC_KE, { label: 'IFAC member: Institute of Certified Public Accountants of Kenya', url: 'https://www.ifac.org/about-ifac/membership/members/institute-certified-public-accountants-kenya' }],
     },
     {
@@ -863,7 +863,6 @@ const KENYA: Country = {
 }
 
 const IFAC_NG = { label: 'IFAC member profile: Nigeria', url: 'https://www.ifac.org/about-ifac/membership/profile/nigeria' }
-const ICAN_JOIN = { label: 'ICAN: become a member', url: 'https://icanig.org/nacitest/members/become-a-member.php' }
 
 const NIGERIA: Country = {
   slug: 'nigeria',
@@ -875,7 +874,7 @@ const NIGERIA: Country = {
   market: 'uk-international',
   readOn: '2 January 2027',
   localRoute: {
-    intro: 'Nigeria has two accountancy bodies, each set up by its own Act: ICAN and ANAN. Members of both may audit.',
+    intro: 'Nigeria has two accountancy bodies, each set up by its own Act: ICAN and ANAN. An auditor must be a member of one of them and hold its practising licence or certificate.',
     routes: [
       {
         body: 'ICAN',
@@ -883,11 +882,11 @@ const NIGERIA: Country = {
         text: 'The chartered accountancy qualification of the Institute of Chartered Accountants of Nigeria.',
         details: [
           { label: 'Exams', text: 'Three levels: Foundation, Skills and Professional.' },
-          { label: 'Experience', text: 'At least three years of practical work experience.' },
+          { label: 'Experience', text: 'Practical work experience, for as long as ICAN asks.' },
           { label: 'Membership', text: 'Members are chartered accountants, enrolled as associates or fellows.' },
         ],
-        officialUrl: 'https://icanig.org/nacitest/members/become-a-member.php',
-        sources: [{ label: 'ICAN: professional examination syllabus', url: 'https://icanig.org/ican/assets/docs/ICAN_SYLLABUS_2026_Final_Updated_NEW.pdf' }, ICAN_JOIN, { label: 'Institute of Chartered Accountants of Nigeria Act', url: 'https://icanig.org/documents/ICAN_Act.pdf' }],
+        officialUrl: 'https://icanig.org/ican/assets/docs/ICAN_SYLLABUS_2026_Final_Updated_NEW.pdf',
+        sources: [{ label: 'ICAN: professional examination syllabus', url: 'https://icanig.org/ican/assets/docs/ICAN_SYLLABUS_2026_Final_Updated_NEW.pdf' }, IFAC_NG, { label: 'Institute of Chartered Accountants of Nigeria Act', url: 'https://icanig.org/documents/ICAN_Act.pdf' }],
       },
       {
         body: 'ANAN',
@@ -1009,7 +1008,7 @@ const NEW_ZEALAND: Country = {
   market: 'australia-nz',
   readOn: '2 January 2027',
   localRoute: {
-    intro: 'New Zealand\'s accountants belong to Chartered Accountants Australia and New Zealand or to CPA Australia. Both may license auditors here.',
+    intro: 'Two bodies are accredited to license auditors here: Chartered Accountants Australia and New Zealand (through NZICA) and CPA Australia. Other accountants may join a body if they wish.',
     routes: [
       {
         body: 'CA ANZ',

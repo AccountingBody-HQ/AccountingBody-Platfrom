@@ -1,6 +1,6 @@
 import { PROVIDER_SOURCES } from '@/lib/provider-rules'
 import type { NormalisedJob } from './normalise'
-import { ACCOUNTING_FINANCE_KEYWORDS, OTHER_TRADE, WIDE_KEYWORDS } from './keywords'
+import { ACCOUNTING_FINANCE_KEYWORDS, OTHER_TRADE, OTHER_TRADE_OUTRIGHT, WIDE_KEYWORDS } from './keywords'
 
 export interface ValidationResult {
   valid: NormalisedJob[]
@@ -51,10 +51,12 @@ const KEYWORD_MATCHERS: { keyword: string; re: RegExp }[] = ACCOUNTING_FINANCE_K
   .map(keyword => ({ keyword, re: buildKeywordMatcher(keyword) }))
 
 // RL1 (2 January 2027). THE RULE, in the order it is asked:
-//   1. The TITLE names accounting or finance ("Tax Manager", "Payroll Administrator"): in.
-//   2. The title names another trade ("Account Executive", "Software Engineer"): out, whatever the description says.
+//   0. The title is another trade even if it names ours ("Payroll Software Engineer", "Finance Recruiter"; RL2): out.
+//   1. The TITLE names accounting or finance ("Tax Manager", "Payroll Administrator", "Compliance Officer"): in.
+//   2. The title names another trade ("Retail Store Manager", "Buyer"): out, whatever the description says; but one that names
+//      BOTH ("Finance & HR Officer"; RL2) is in when the description names accounting or finance at least once.
 //   3. The title holds the plain word itself ("Finance Lead", "Audit Trainee"): in.
-//   4. The title holds only a wide word ("Business Analyst", "Compliance Officer"): in, when the description names accounting
+//   4. The title holds only a wide word ("Business Analyst", "Operations Controller"): in, when the description names accounting
 //      or finance at least once.
 //   5. The title says nothing of either ("Assistant Manager"): in, when the description names it in two different ways.
 // Before, one wide word in a title was enough, and for any title two words out of several hundred in the description, "retail"
@@ -73,11 +75,12 @@ function weigh(title: string, description: string): RelevanceExplanation {
   const found = (text: string) => { const t = normaliseForMatching(text); return Array.from(new Set(KEYWORD_MATCHERS.filter(({ re }) => re.test(t)).map(({ keyword }) => keyword))) }
   const titleMatches = found(title), descriptionMatches = found(description), strong = (list: string[]) => list.filter(k => !isWide(k)).length
   const say = (relevant: boolean, decidedBy: RelevanceExplanation['decidedBy']) => ({ relevant, titleMatches, descriptionMatches, decidedBy })
-  if (titleMatches.some(k => !isWide(k) || TITLE_DECIDES.has(k))) return say(true, 'title')
-  // A firm's "Tax Account Manager" looks after clients' tax; an "Account Manager" of any other firm sells.
   const plain = normaliseForMatching(title)
-  if (OTHER_TRADE.test(OF_A_FIRM.test(plain) ? plain.replace(/\baccounts? (?:manager|director|management)\b/g, ' ') : plain)) return say(false, 'none')
-  if (NAMES_IT.test(normaliseForMatching(title))) return say(true, 'title')
+  if (OTHER_TRADE_OUTRIGHT.test(plain)) return say(false, 'none')
+  if (titleMatches.some(k => !isWide(k) || TITLE_DECIDES.has(k))) return say(true, 'title')
+  // A firm's "Tax Account Manager" looks after clients' tax; an "Account Manager" of any other firm sells. So with its technicians.
+  if (OTHER_TRADE.test(OF_A_FIRM.test(plain) ? plain.replace(/\b(?:accounts? (?:manager|director|management)|technician)\b/g, ' ') : plain)) return NAMES_IT.test(plain) && strong(descriptionMatches) >= 1 ? say(true, 'description') : say(false, 'none')
+  if (NAMES_IT.test(plain)) return say(true, 'title')
   return strong(descriptionMatches) >= (titleMatches.length > 0 ? 1 : 2) ? say(true, 'description') : say(false, 'none')
 }
 

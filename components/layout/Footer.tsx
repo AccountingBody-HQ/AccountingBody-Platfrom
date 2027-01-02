@@ -196,7 +196,7 @@ function EmailSignup({ isEthioTax }: { isEthioTax: boolean }) {
               ) : 'Subscribe'}
             </button>
           </div>
-          <PersonCheck ref={personCheck} isEthioTax={isEthioTax} />
+          <PersonCheck ref={personCheck} isEthioTax={isEthioTax} whenNear />
           {status === 'error' && (
             <p role="alert" className={`text-xs ${isEthioTax ? 'text-red-300' : 'text-red-400'}`}>{errorMsg || 'Something went wrong. Please try again.'}</p>
           )}

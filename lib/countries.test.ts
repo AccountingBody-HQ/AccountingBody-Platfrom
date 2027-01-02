@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { COUNTRY_CODES } from './ingestion/countries'
 import { COUNTRIES, countryGroups, countryJobsHref, countrySources, findCountry, findShownCountry, shownCountries } from './countries'
@@ -112,5 +113,8 @@ describe('country facts (D336: evergreen, each with its source)', () => {
 
   it('the menu: two columns of six, every shown country once', () => {
     const groups = countryGroups(); expect(groups.map(g => g.countries.length)).toEqual([6, 6]); expect(groups.flatMap(g => g.countries.map(c => c.slug)).sort()).toEqual(shownCountries().map(c => c.slug).sort())
+  })
+  it('CG4: no link leads to a test area of a body\'s site', () => {
+    for (const address of readFileSync('lib/countries.ts', 'utf8').match(/https:\/\/[^']+/g) ?? []) expect(address).not.toMatch(/(?:^|[/.-])(?:test|nacitest|staging|dev|demo)(?:[/.-]|$)/i)
   })
 })

@@ -61,6 +61,8 @@ describe('FR1: what the team\'s frame holds', () => {
   })
   it('the sign-in page: each box has its label, an error is read out, and a lost answer frees the button', () => {
     const page = read(`app/${TEAM}-login/page.tsx`)
+    // SP2: a code pasted with its gap ("123 456") keeps all six figures: the box takes the figures and leaves the rest, and no limit of the browser cuts the text before that.
+    expect(page).not.toContain('maxLength'); expect(page).toContain("replace(/\\D/g, '').slice(0, 6)")
     for (const id of ['team-password', 'team-code']) { expect(page).toContain(`htmlFor="${id}"`); expect(page).toContain(`id="${id}"`) }
     expect(page).toContain('autoComplete="current-password"'); expect(page).toContain('role="alert"'); expect(page).toContain('    }).catch(() => null)\n'); expect(page).not.toContain('outline: "none"'); expect(page).toMatch(/<h1 /)
   })

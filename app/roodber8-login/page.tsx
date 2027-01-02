@@ -65,7 +65,6 @@ export default function AdminLoginPage() {
               value={totpCode}
               onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
               required
-              maxLength={6}
               inputMode="numeric"
               autoComplete="one-time-code"
               style={{ width: "100%", backgroundColor: "#111827", border: "1px solid #1a2238", borderRadius: "8px", padding: "12px", color: "#ffffff", fontSize: "14px", boxSizing: "border-box", letterSpacing: "0.3em", textAlign: "center" }}

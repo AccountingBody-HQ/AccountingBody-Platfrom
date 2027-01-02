@@ -48,7 +48,7 @@ export default function ChoicesForm({ token, kept, site }: { token: string; kept
           {TOPICS.map(topic => (
             <label key={topic} className="flex items-start gap-3 cursor-pointer">
               <input type="checkbox" name="topics" value={topic} checked={ticked.includes(topic)} onChange={() => turn(topic)}
-                className="mt-0.5 h-5 w-5 rounded border-slate-400 text-navy-950 focus:ring-2 focus:ring-navy-950" />
+                className="mt-0.5 h-5 w-5 shrink-0 rounded border-slate-400 text-navy-950 focus:ring-2 focus:ring-navy-950" />
               <span className="text-sm leading-relaxed">
                 <span className="font-semibold text-navy-950">{TOPIC_WORDS[topic].name}</span>
                 <span className="text-slate-600">: {TOPIC_WORDS[topic].more}</span>
