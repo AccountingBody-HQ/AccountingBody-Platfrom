@@ -11,6 +11,10 @@ import {
   NotesToggleButton, DeleteJobButton, JobTold,
 } from '@/components/roodber8/JobAdminActions'
 import JobReading from '@/components/roodber8/JobReading'
+import ClaudeCheck from '@/components/roodber8/ClaudeCheck'
+import { newestAdvice, type Advice } from '@/lib/adviser-desk/desk'
+import { listingMark } from '@/lib/adviser-desk/listing'
+import { CHECK_CARD } from '@/lib/adviser-desk/wording'
 import { londonDate } from '@/lib/admin-records'
 import { UNTOLD, UNTOLD_LABEL } from '@/lib/decision-told'
 import { getAdminJobs, type Job, type JobStatus, type JobSource } from '@/lib/jobs'
@@ -120,6 +124,11 @@ export default async function AdminJobsPage({
       page,
     }),
   ])
+
+  // DS1: the adviser's check beside an employer's listing, with the mark of the text as it stands now.
+  const sent = jobs.filter(j => j.source === 'employer')
+  const checks = await reads.one<Map<string, Advice> | null>(newestAdvice(sent.map(j => j.id)), null)
+  const marks = new Map(await Promise.all(sent.filter(j => checks?.has(j.id)).map(async j => [j.id, await listingMark(j)] as const)))
 
   const PAGE_SIZE = 50
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -311,6 +320,8 @@ export default async function AdminJobsPage({
                         <div className="mt-2"><JobTold id={job.id} status={job.status} emailedAt={job.decision_emailed_at ?? null} decidedAt={job.status === 'active' ? job.published_at : job.updated_at} /></div>
                       )}
                       {(job.source === 'employer' || job.source === 'manual' || job.status === 'pending_approval') && <JobReading job={job} open={job.status === 'pending_approval'} />}
+                      {checks?.has(job.id) && <ClaudeCheck check={checks.get(job.id)!} mark={marks.get(job.id) ?? ''} waits={job.status === 'pending_approval'} />}
+                      {checks === null && job.source === 'employer' && job.status === 'pending_approval' && <p className="text-xs mt-2" style={{ color: '#fbbf24' }}>{CHECK_CARD.notRead}</p>}
                     </div>
 
                     <div className="flex items-center gap-2 flex-wrap sm:shrink-0">

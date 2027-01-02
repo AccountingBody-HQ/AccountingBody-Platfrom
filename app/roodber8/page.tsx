@@ -10,17 +10,14 @@ import { NOT_A_LESSON_ITEM } from "@/lib/course-kinds"
 import { waitingItems } from "@/lib/admin-waiting"
 import { contentWaiting, countsOf } from "@/lib/content-waiting"
 import { keysEnding } from "@/lib/site-settings"
-import { untoldIn } from "@/lib/decision-told"
-import { FIRST_STATUS, londonDate } from "@/lib/admin-records"
+import { CONFIRMED_ONLY, waitingCount } from "@/lib/waiting-counts"
+import { londonDate } from "@/lib/admin-records"
 import {
   Mail, Users, HelpCircle, Building2, Briefcase,
   ArrowRight, TrendingUp, Inbox, BookOpen, FileText, Layers, Server
 } from "lucide-react"
 
 export const dynamic = "force-dynamic"
-
-// An application whose e-mail address is not confirmed waits for its sender, not for us.
-const CONFIRMED_ONLY = "confirm_token.is.null,confirmed_at.not.is.null"
 
 async function getStats() {
   noStore()
@@ -106,16 +103,9 @@ async function getStats() {
       .order("created_at", { ascending: true })
       .limit(5),
     // The numbers of "Waiting for you", read beside the lists.
-    supabase.from("contact_submissions").select("*", { count: "exact", head: true }).eq("platform", "ab").eq("status", FIRST_STATUS.contact_submissions),
-    supabase.from("contact_submissions").select("*", { count: "exact", head: true }).eq("platform", "et").eq("status", FIRST_STATUS.contact_submissions),
-    supabase.from("employer_briefs").select("*", { count: "exact", head: true }).eq("status", "pending"),
-    supabase.from("job_seeker_registrations").select("*", { count: "exact", head: true }).eq("status", "pending_review"),
-    supabase.from("firms_applications").select("*", { count: "exact", head: true }).eq("status", "pending").or(CONFIRMED_ONLY),
-    supabase.from("firms_applications").select("*", { count: "exact", head: true }).eq("status", "under_review").or(CONFIRMED_ONLY),
-    supabase.from("scholarships").select("*", { count: "exact", head: true }).eq("status", "pending_review"),
-    untoldIn("job_seeker_registrations", supabase.from("job_seeker_registrations").select("*", { count: "exact", head: true })),
-    untoldIn("firms_applications", supabase.from("firms_applications").select("*", { count: "exact", head: true })),
-    untoldIn("jobs", supabase.from("jobs").select("*", { count: "exact", head: true })),
+    waitingCount(supabase, "contactAb"), waitingCount(supabase, "contactEt"), waitingCount(supabase, "briefs"), waitingCount(supabase, "candidates"),
+    waitingCount(supabase, "firms"), waitingCount(supabase, "firmsReview"), waitingCount(supabase, "scholarships"),
+    waitingCount(supabase, "untoldCandidates"), waitingCount(supabase, "untoldFirms"), waitingCount(supabase, "untoldJobs"),
   ])
 
   const [providers, content] = await Promise.all([reads.one(getAllProviders(), null), contentWaiting("/roodber8")])

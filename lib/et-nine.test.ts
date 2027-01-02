@@ -276,7 +276,7 @@ const SHARED: Array<{ path: string; load: () => Promise<Gen>; title?: string; de
   { path: '/practice-questions', load: async () => (await import('@/app/practice-questions/page')).generateMetadata as Gen,
     title: 'Practice Questions', description: 'Exam-standard practice questions for accounting qualifications. Fresh random sets every session.' },
   { path: '/privacy-policy', load: async () => (await import('@/app/privacy-policy/page')).generateMetadata as Gen,
-    title: 'Privacy Policy', description: 'How we collect, use, and protect your personal data. Last updated December 2026.' },
+    title: 'Privacy Policy', description: 'How we collect, use, and protect your personal data. Last updated January 2027.' },
   { path: '/search', load: async () => (await import('@/app/search/layout')).generateMetadata as Gen },
   { path: '/study', load: async () => (await import('@/app/study/page')).generateMetadata as Gen,
     title: 'Study Notes', description: 'Comprehensive study notes for ACCA, CIMA, ICAEW and AAT — leading professional accounting qualifications.' }, // QF-4a part 2: from the admin list (built-in here)

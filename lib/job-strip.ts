@@ -51,6 +51,30 @@ export function wordsWithout(text: string, details: { emails: string[]; phone?: 
   return out
 }
 
+/** DS1: the same words with ANY address, number and named person taken out, for a reader who needs none of them (the adviser's desk).
+ * A general rule, unlike the one above, and it takes out too much rather than too little: a sum of money stands in the post's own pay fields.
+ * What a machine cannot see: a name without a title, a verb or a role beside it. */
+const ANY_EMAIL = /[\p{L}\p{N}._%+'-]+\s?(?:@|\(at\)|\[at\]|\{at\})\s?[\p{L}\p{N}-]+(?:(?:\.|\s?(?:\(dot\)|\[dot\]|\{dot\})\s?)[\p{L}\p{N}-]+)+/giu
+const SPOKEN_EMAIL = /[\p{L}\p{N}._%+-]+ at [\p{L}\p{N}-]+(?: dot [\p{L}\p{N}-]+)+/giu
+const ANY_NUMBER = /(?<![\p{L}\p{N}])(?:\+|\(\s?\+?)?\d(?:[\s().\/\u00a0\u2010-\u2015-]{0,3}\d){7,}(?!\p{N})/gu
+/** A short number is one to ring when the words say so. */
+const SHORT_NUMBER = /\b((?:tel(?:ephone)?|phone|mobile|cell|call|ring|whats\s?app|text|sms|fax)(?: us)?(?: on| at| no| number)?\s?[.:]{0,2}\s*)[+(]?\d[\d\s().\/-]{3,}\d/giu
+/** Two sums or two years with a dash between them, or a day in figures: no number to ring. */
+const NO_CALL = /^(?:\d{4,6}\s?[-\u2010-\u2015]\s?\d{4,6}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}|\d{4}-\d{2}-\d{2})$/u
+const PROFILE = /(?<![\p{L}\p{N}.-])(?:https?:\/\/)?(?:www\.)?(?:[a-z]{2,3}\.)?(?:linkedin\.com\/in|facebook\.com|instagram\.com|x\.com|twitter\.com|t\.me|wa\.me|telegram\.me)\/[^\s<>()]+/giu
+const WORD = "\\p{Lu}[\\p{L}'\\u2019-]+", CALLED = `${WORD}(?:[ \\t]+(?:\\p{Lu}\\.[ \\t]+)?${WORD}){0,3}`
+const TITLED = new RegExp(`(?<![\\p{L}\\p{N}])(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof(?:essor)?|Ato|W/ro|W/rt|W/o|W/t|Weyzero|Weizero|Woizero|Weyzerit|Woizerit)\\.?[ \\t]+${CALLED}`, 'gu')
+const BESIDE = new RegExp(`(?<![\\p{L}\\p{N}])((?:[Cc]ontact|[Ee]-?mail|[Cc]all|[Rr]ing|[Aa]sk for|[Ss]peak (?:to|with)|[Tt]alk to|[Ww]rite to|[Rr]eport(?:s|ing)?(?: directly)? to|[Aa]ttention(?: of)?|FAO|[Aa]ttn|[Nn]ame|[Pp]erson|[Mm]anager|[Dd]irector|[Pp]artner|[Rr]ecruiter|[Rr]egards|[Ss]incerely)[ \\t]*[:,.-]?\\s+)(${CALLED})`, 'gu')
+export function withoutPeople(text: string, poster: { name?: string | null; email?: string | null; phone?: string | null } = {}): string {
+  let out = wordsWithout(text, { emails: [written(poster.email)], phone: written(poster.phone), name: written(poster.name) })
+  // The poster's single names too, and a name of one word: here a word too many taken out does no harm.
+  const own = written(poster.name), alone = /^\p{L}[\p{L}'\u2019-]+$/u.test(own) && !NO_PERSON.test(own) ? [own] : []
+  for (const name of [...namesIn(own), ...alone]) for (const word of name.replace(/,/g, '').split(/\s+/)) if (word.length >= 3) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${exact(word)}(?![\\p{L}\\p{N}])`, 'gu'), ERASED_NAME)
+  return out.replace(ANY_EMAIL, ERASED_NAME).replace(SPOKEN_EMAIL, ERASED_NAME).replace(PROFILE, ERASED_NAME)
+    .replace(SHORT_NUMBER, (_, before: string) => `${before}${ERASED_NAME}`).replace(ANY_NUMBER, found => (NO_CALL.test(found) ? found : ERASED_NAME)).replace(TITLED, ERASED_NAME)
+    .replace(BESIDE, (found, before: string, name: string) => (/\s/.test(name) && !NO_PERSON.test(name) ? `${before}${ERASED_NAME}` : found))
+}
+
 /** Whether a post is over: nobody waits for its answer any more. */
 export const isOver = (status: unknown): boolean => OVER.includes(String(status))
 

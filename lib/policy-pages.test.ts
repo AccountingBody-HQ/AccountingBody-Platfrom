@@ -3,13 +3,13 @@ import { describe, expect, it } from 'vitest'
 
 // Clerk was retired on 16 Nov 2026 (D185); the policy pages stopped naming it in November 2026 (D196).
 describe('cookie and privacy policy pages', () => {
-  // The consent release: the Privacy Policy changed and is dated December 2026; the cookie page followed with the video player (C1).
-  for (const [file, month] of [['app/cookie-policy/page.tsx', 'December'], ['app/privacy-policy/page.tsx', 'December']]) {
-    it(`${file} does not name Clerk and is dated ${month} 2026`, () => {
+  // The consent release: the Privacy Policy changed and is dated December 2026; the cookie page followed with the video player (C1). DS1: the Privacy Policy says how a job post is checked, January 2027.
+  for (const [file, month] of [['app/cookie-policy/page.tsx', 'December 2026'], ['app/privacy-policy/page.tsx', 'January 2027']]) {
+    it(`${file} does not name Clerk and is dated ${month}`, () => {
       const source = readFileSync(file, 'utf8')
       expect(source).not.toMatch(/clerk/i)
       expect(source).not.toMatch(/__session/)
-      expect(source).toContain(`Last updated: ${month} 2026`)
+      expect(source).toContain(`Last updated: ${month}`)
     })
   }
 

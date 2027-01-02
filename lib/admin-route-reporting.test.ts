@@ -820,7 +820,8 @@ describe('admin route sources', () => {
     // FR1: 112 → 113 — a delete out of the recycle bin that failed.
     // TD1A: 113 → 114 — the owner's switch of the adviser's door that could not be changed.
     // TD5: 114 → 115 — the shelf of the Content Studio that could not be read or written.
-    expect(calls).toHaveLength(115)
+    // DS1: 115 → 118 — the adviser's desk: a number, the job sources and an act that could not be read or done.
+    expect(calls).toHaveLength(118)
     const labels = calls.map((text) => text.match(/^reportServerError\((['"])(.*?)\1/)?.[2] ?? '')
     expect(new Set(labels).size).toBe(labels.length)
     for (const label of labels) {
