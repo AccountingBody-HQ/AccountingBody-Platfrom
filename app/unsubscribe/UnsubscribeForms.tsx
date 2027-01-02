@@ -17,10 +17,13 @@ export default function UnsubscribeForms({
   mode,
   token,
   isEthioTax,
+  choices = '',
 }: {
   mode: UnsubscribeMode
   token: string
   isEthioTax: boolean
+  /** MK1: the address of this reader's choices, when a link of ours opened the page. */
+  choices?: string
 }) {
   const [linkState, setLinkState] = useState<State>('idle')
   const [requestState, setRequestState] = useState<State>('idle')
@@ -103,6 +106,11 @@ export default function UnsubscribeForms({
                 className="h-12 px-6 rounded-lg text-sm font-semibold bg-gold-500 text-navy-950 hover:bg-gold-400 disabled:opacity-60 transition-colors whitespace-nowrap">
                 Unsubscribe
               </button>
+            )}
+            {showLinkButton && linkState !== 'done' && choices && (
+              <p className="text-sm text-slate-600 mt-6 leading-relaxed">
+                Or stay on the list and <a href={choices} className="text-navy-950 font-semibold underline">choose what we send you</a>.
+              </p>
             )}
 
             {mode !== 'link' || linkState === 'error' ? (

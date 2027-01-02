@@ -231,6 +231,8 @@ export async function startNewsletterSignup({
         last_confirmation_sent_at: now.toISOString(),
         confirmation_token: hash,
         source,
+        // MK1: who comes back signs up for everything again; an old choice is not kept in silence.
+        topics: null,
       })
       .eq('id', existing.id)
     if (error) console.error('newsletter signup: pending row not recorded (non-fatal)', errorCode(error))

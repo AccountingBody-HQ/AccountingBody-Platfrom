@@ -8,6 +8,8 @@
 // - Unsubscribe link: a signed token (HS256, JWT_SECRET) holding only the row
 //   id, the site code and its purpose. It has no expiry on purpose: an
 //   unsubscribe link must keep working for as long as e-mails can arrive.
+// - Choices link (MK1): made the same way with a purpose of its own, so that
+//   neither link can be used as the other.
 
 import { createHash, randomBytes } from 'node:crypto'
 import { SignJWT, jwtVerify } from 'jose'
@@ -19,6 +21,8 @@ export const CONFIRMATION_TOKEN_LIFE_MS = 7 * 24 * 60 * 60 * 1000
 const CONFIRMATION_TOKEN = /^[A-Za-z0-9_-]{43}$/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const UNSUBSCRIBE_PURPOSE = 'unsubscribe'
+const CHOICES_PURPOSE = 'choices'
+type Claim = { id: string; platform: NewsletterPlatform }
 
 export function newsletterDomain(platform: NewsletterPlatform): string {
   return platform === 'et' ? 'ethiotax.com' : 'accountingbody.com'
@@ -52,30 +56,40 @@ function signingKey(): Uint8Array {
   return new TextEncoder().encode(secret)
 }
 
-export async function signUnsubscribeToken({ id, platform }: { id: string; platform: NewsletterPlatform }): Promise<string> {
-  if (!UUID.test(id)) throw new Error('unsubscribe token needs a row id')
-  if (platform !== 'ab' && platform !== 'et') throw new Error('unsubscribe token needs a site code')
-  return new SignJWT({ sid: id, p: platform, purpose: UNSUBSCRIBE_PURPOSE })
+async function signToken({ id, platform }: Claim, purpose: string): Promise<string> {
+  if (!UUID.test(id)) throw new Error(`${purpose} token needs a row id`)
+  if (platform !== 'ab' && platform !== 'et') throw new Error(`${purpose} token needs a site code`)
+  return new SignJWT({ sid: id, p: platform, purpose })
     .setProtectedHeader({ alg: 'HS256' })
     .sign(signingKey())
 }
 
-// The row and site an unsubscribe token names, or null for any token that is
-// not one of ours: bad signature, wrong purpose, a missing or malformed id or
-// site code, or no signing key set.
-export async function verifyUnsubscribeToken(
-  token: unknown,
-): Promise<{ id: string; platform: NewsletterPlatform } | null> {
+export const signUnsubscribeToken = (claim: Claim): Promise<string> => signToken(claim, UNSUBSCRIBE_PURPOSE)
+export const signChoicesToken = (claim: Claim): Promise<string> => signToken(claim, CHOICES_PURPOSE)
+
+// The row and site a token names, or null for any token that is not one of
+// ours for this purpose: bad signature, wrong purpose, a missing or malformed
+// id or site code, or no signing key set.
+async function verifyToken(token: unknown, purpose: string): Promise<Claim | null> {
   if (typeof token !== 'string' || !token) return null
   try {
     const { payload } = await jwtVerify(token, signingKey(), { algorithms: ['HS256'] })
-    if (payload.purpose !== UNSUBSCRIBE_PURPOSE) return null
+    if (payload.purpose !== purpose) return null
     if (typeof payload.sid !== 'string' || !UUID.test(payload.sid)) return null
     if (payload.p !== 'ab' && payload.p !== 'et') return null
     return { id: payload.sid, platform: payload.p }
   } catch {
     return null
   }
+}
+
+export const verifyUnsubscribeToken = (token: unknown): Promise<Claim | null> => verifyToken(token, UNSUBSCRIBE_PURPOSE)
+export const verifyChoicesToken = (token: unknown): Promise<Claim | null> => verifyToken(token, CHOICES_PURPOSE)
+
+/** MK1: the page where a reader chooses what we send. */
+export async function choicesUrl(id: string, platform: NewsletterPlatform): Promise<string> {
+  const token = await signChoicesToken({ id, platform })
+  return `https://${newsletterDomain(platform)}/newsletter/choices?token=${encodeURIComponent(token)}`
 }
 
 export async function unsubscribeUrl(id: string, platform: NewsletterPlatform): Promise<string> {
