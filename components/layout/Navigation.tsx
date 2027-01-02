@@ -10,7 +10,7 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { LanguageSwitcher, MobileLangSwitcher } from './LanguageSwitcher'
 import { JOBS_NAV, ET_JOBS_NAV } from './nav-data'
-import { shownCountries } from '@/lib/countries'
+import { countryGroups } from '@/lib/countries'
 import { nextOpenSection, shouldCloseOnFocusOut } from '@/lib/nav-disclosure'
 import { useDialogFocus } from '@/lib/use-dialog-focus'
 import { brandName } from '@/lib/brand'
@@ -206,10 +206,8 @@ const navSections: NavSection[] = [
     label: 'Country Guide',
     href:  '/countries',
     groups: [
-      {
-        title: 'Country guides',
-        links: shownCountries().map(c => ({ label: c.name, href: `/countries/${c.slug}`, description: 'Jobs, payroll, services and key facts' })),
-      },
+      // CG3: twelve countries stand in two columns, each country in one of them.
+      ...countryGroups().map(g => ({ title: g.title, links: g.countries.map(c => ({ label: c.name, href: `/countries/${c.slug}`, description: 'Jobs, payroll, services and key facts' })) })),
     ],
     cta: {
       label:       'All Country Guides →',

@@ -62,7 +62,7 @@ describe('WB-3 the country pages (owner: option B, D908)', () => {
   it('no country intro says local professional help; the Global Payroll band does not say we offer local help', () => {
     const lc = read('lib/countries.ts')
     expect(lc).not.toContain('local professional help')
-    expect(lc.split(': professional help, the key facts and free study, in one place.')).toHaveLength(7)
+    expect(lc.split(': professional help, the key facts and free study, in one place.')).toHaveLength(13)
     expect(read('app/global-payroll/page.tsx')).not.toContain('the local help we offer there')
   })
 })

@@ -64,6 +64,12 @@ const OFFICIAL: Record<string, string[]> = {
   canada: ['www.cpacanada.ca', 'www.ifac.org'],
   australia: ['www.charteredaccountantsanz.com', 'www.cpaaustralia.com.au', 'www.publicaccountants.org.au'],
   ireland: ['www.charteredaccountants.ie', 'www.accaglobal.com', 'www.accountingtechniciansireland.ie'],
+  'new-zealand': ['www.charteredaccountantsanz.com', 'www.cpaaustralia.com.au', 'www.fma.govt.nz', 'www.ifac.org'],
+  singapore: ['www.acra.gov.sg', 'isca.org.sg'],
+  india: ['www.icai.org', 'icai-call-sahayata.icai.org', 'icmai.in', 'www.ifac.org'],
+  'south-africa': ['www.saica.org.za', 'www.saipa.co.za', 'www.ifac.org'],
+  kenya: ['www.kasneb.or.ke', 'www.ifac.org'],
+  nigeria: ['icanig.org', 'anan.org.ng', 'www.ifac.org'],
 }
 
 beforeEach(() => {

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { COUNTRIES, countryJobsHref, countrySources, findCountry, findShownCountry, shownCountries } from './countries'
+import { COUNTRY_CODES } from './ingestion/countries'
+import { COUNTRIES, countryGroups, countryJobsHref, countrySources, findCountry, findShownCountry, shownCountries } from './countries'
 
 // Wave 4 (D336, D639–D641): the country pages' evergreen facts.
 describe('country facts (D336: evergreen, each with its source)', () => {
-  it('the six countries, all in Accounting Body\'s global Country Guide (D653; batch 2, D777)', () => {
+  it('the twelve countries, all in Accounting Body\'s global Country Guide (D653; batch 2, D777; batch 3, CG3)', () => {
     expect(COUNTRIES.map(c => [c.slug, c.code, c.owner])).toStrictEqual([['united-kingdom', 'GB', 'accountingbody'], ['ethiopia', 'ET', 'accountingbody'],
-      ['united-states', 'US', 'accountingbody'], ['canada', 'CA', 'accountingbody'], ['australia', 'AU', 'accountingbody'], ['ireland', 'IE', 'accountingbody']])
-    expect(COUNTRIES.map(c => c.jobsCountry)).toStrictEqual(['United Kingdom', 'Ethiopia', 'United States', 'Canada', 'Australia', 'Ireland'])
+      ['united-states', 'US', 'accountingbody'], ['canada', 'CA', 'accountingbody'], ['australia', 'AU', 'accountingbody'], ['ireland', 'IE', 'accountingbody'],
+      ['new-zealand', 'NZ', 'accountingbody'], ['singapore', 'SG', 'accountingbody'], ['india', 'IN', 'accountingbody'], ['south-africa', 'ZA', 'accountingbody'], ['kenya', 'KE', 'accountingbody'], ['nigeria', 'NG', 'accountingbody']])
+    expect(COUNTRIES.map(c => c.jobsCountry)).toStrictEqual(['United Kingdom', 'Ethiopia', 'United States', 'Canada', 'Australia', 'Ireland', 'New Zealand', 'Singapore', 'India', 'South Africa', 'Kenya', 'Nigeria'])
   })
 
   it('every fact has a label, plain text and at least one https source; every country has a read date', () => {
@@ -49,7 +51,7 @@ describe('country facts (D336: evergreen, each with its source)', () => {
   })
 
   it('shown: the global Country Guide is Accounting Body\'s, Ethiopia included (D652, D653)', () => {
-    expect(shownCountries().map(c => c.slug)).toStrictEqual(['united-kingdom', 'ethiopia', 'united-states', 'canada', 'australia', 'ireland'])
+    expect(shownCountries().map(c => c.slug)).toStrictEqual(['united-kingdom', 'ethiopia', 'united-states', 'canada', 'australia', 'ireland', 'new-zealand', 'singapore', 'india', 'south-africa', 'kenya', 'nigeria'])
     expect(COUNTRIES.every(c => c.owner === 'accountingbody')).toBe(true)
     expect(findShownCountry('ethiopia')?.name).toBe('Ethiopia')
     expect(findShownCountry('nowhere')).toBeNull()
@@ -91,5 +93,24 @@ describe('country facts (D336: evergreen, each with its source)', () => {
     expect(au).not.toMatch(/Financial Reporting Council|AUASB|government agency/)
     // D781: the page does not claim that only CPAs may sign an audit report.
     expect(JSON.stringify(findCountry('united-states')!.facts)).not.toMatch(/\bonly\b/i)
+  })
+
+  it('batch 3 (CG3): the five key facts in order, read on the day, and what the sources do not say is not said', () => {
+    for (const slug of ['new-zealand', 'singapore', 'india', 'south-africa', 'kenya', 'nigeria']) {
+      const c = findCountry(slug)!
+      expect(c.facts.map(f => f.label)).toStrictEqual(['Regulator', 'Currency', 'Accounting standards', 'Auditing standards', 'Who may carry out a statutory audit'])
+      expect(c.facts.filter(f => f.summary).map(f => f.label)).toStrictEqual(['Regulator', 'Currency']); expect(c.readOn).toBe('2 January 2027'); expect(c.intro).toContain(`in ${c.name}:`)
+      expect(c.localRoute.routes.map(r => r.studySlug).filter(Boolean)).toStrictEqual([])
+    }
+    // SAICA's page gives no length of the whole training; the CA ANZ page that names the CA Program's subjects did not open.
+    expect(JSON.stringify(findCountry('south-africa')!.localRoute)).not.toMatch(/\b(three|3|30|20) (years|months)/)
+    // A member of ICAN is an associate or a fellow; ICAN's own pages do not agree on more letters than ACA.
+    expect(JSON.stringify(findCountry('nigeria')!.localRoute)).not.toMatch(/FCA/)
+    // Every name is one that the job filter knows.
+    for (const c of COUNTRIES) expect([c.code, COUNTRY_CODES[c.code]]).toEqual([c.code, c.jobsCountry])
+  })
+
+  it('the menu: two columns of six, every shown country once', () => {
+    const groups = countryGroups(); expect(groups.map(g => g.countries.length)).toEqual([6, 6]); expect(groups.flatMap(g => g.countries.map(c => c.slug)).sort()).toEqual(shownCountries().map(c => c.slug).sort())
   })
 })
