@@ -10,7 +10,7 @@ import { escapeHtml } from './html-escape'
 import { mailDoor } from './mail-door'
 import { errorCode } from './recycle-bin'
 import { reportServerError } from './report-error'
-import { waitingCount, waitingSince, type WaitingRecord } from './waiting-counts'
+import { waitingDays, type WaitingRecord } from './waiting-counts'
 import type { getServerSupabase } from './supabase-server'
 
 type Db = ReturnType<typeof getServerSupabase>
@@ -43,11 +43,11 @@ export interface Overdue { kind: keyof typeof PROMISED_DAYS; count: number; sinc
 export async function overdueNow(supabase: Db, now: Date): Promise<{ late: Overdue[]; unread: (keyof typeof PROMISED_DAYS)[] }> {
   const late: Overdue[] = [], unread: (keyof typeof PROMISED_DAYS)[] = []
   await Promise.all(KINDS.map(async kind => {
-    const before = promisedSince(now, PROMISED_DAYS[kind]).toISOString()
-    const [count, first] = await Promise.all([waitingCount(supabase, kind).lt('created_at', before), waitingSince(supabase, kind)])
-    if (count.error || first.error || count.count === null) { unread.push(kind); console.error('waiting reminder: not read', errorCode(count.error ?? first.error)); return }
-    const since = (first.data as { created_at?: unknown }[] | null)?.[0]?.created_at
-    if (count.count > 0 && typeof since === 'string') late.push({ kind, count: count.count, since })
+    // IM2: a listing's 24 hours are hours: one of Friday is late on Monday, and a weekend does not stop them.
+    const before = (kind === 'jobs' ? new Date(now.getTime() - DAY_MS) : promisedSince(now, PROMISED_DAYS[kind])).getTime(), { days, error } = await waitingDays(supabase, kind)
+    if (error) { unread.push(kind); console.error('waiting reminder: not read', errorCode(error)); return }
+    const over = days.map(d => Date.parse(d)).filter(at => at < before)
+    if (over.length > 0) late.push({ kind, count: over.length, since: new Date(Math.min(...over)).toISOString() })
   }))
   return { late: late.sort((a, b) => Date.parse(a.since) - Date.parse(b.since)), unread: KINDS.filter(k => unread.includes(k)) }
 }
@@ -56,7 +56,7 @@ const none = Object.fromEntries((['scholarships', 'courseSign', 'coursePublish',
 /** The words that "Waiting for you" uses for this kind and number. */
 const named = (kind: WaitingKind, count: number): string => waitingItems({ ...none, [kind]: count }, '')[0].label
 /** What the page said, in its own measure; nothing where no page promised anything. */
-const said = (kind: keyof typeof PROMISED_DAYS): string => kind === 'jobs' ? ' (we say: 24 hours)' : kind.startsWith('untold') || kind === 'sendAsks' ? '' : ` (we say: ${PROMISED_DAYS[kind] === 1 ? 'one working day' : `${PROMISED_DAYS[kind]} working days`})`
+const said = (kind: keyof typeof PROMISED_DAYS): string => kind === 'jobs' ? ' (we say: 24 hours)' : kind.startsWith('untold') || kind === 'sendAsks' ? '' : kind.startsWith('firms') ? ' (we say to members: 5 working days)' : ` (we say: ${PROMISED_DAYS[kind] === 1 ? 'one working day' : `${PROMISED_DAYS[kind]} working days`})`
 
 /** The letter, or null when nobody waits too long and everything could be read. */
 export function reminderLetter(late: readonly Overdue[], unread: readonly WaitingKind[]): { subject: string; text: string; html: string } | null {
@@ -74,7 +74,7 @@ export function reminderLetter(late: readonly Overdue[], unread: readonly Waitin
 }
 
 export type ReminderResult = { kind: 'nobody' } | { kind: 'sent'; late: number; unread: number } | { kind: 'rest-day' } | { kind: 'not-sent' }
-/** One run. A second one on the same day sends nothing: the letter's key is the day. */
+/** One run. The timetable runs it twice a morning, so that a mail service that failed is asked again; the letter's key is the day, so it goes once. */
 export async function runWaitingReminder(supabase: Db, now: Date = new Date()): Promise<ReminderResult> {
   if (restDay(now)) return { kind: 'rest-day' }
   const { late, unread } = await overdueNow(supabase, now), letter = reminderLetter(late, unread)

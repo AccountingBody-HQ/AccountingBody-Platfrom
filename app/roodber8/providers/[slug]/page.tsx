@@ -287,6 +287,7 @@ export default async function ProviderDetailPage({
   if (!detail) notFound()
 
   const { provider, runs, errors, activeJobCount, note } = detail
+  const dayAgo = Date.now() - 24 * 60 * 60 * 1000
 
   const avgInserted = runs.length === 0
     ? null
@@ -306,7 +307,7 @@ export default async function ProviderDetailPage({
 
   const STATS: { label: string; value: string; color: string }[] = [
     { label: 'Active Jobs', value: activeJobCount.toLocaleString(), color: ADMIN_COLORS.gold },
-    { label: 'Jobs Today', value: (provider.jobs_today ?? 0).toLocaleString(), color: ADMIN_COLORS.success },
+    { label: 'New Jobs in 24 Hours', value: runs.filter(r => Date.parse(r.started_at) >= dayAgo).reduce((sum, r) => sum + (r.jobs_inserted ?? 0), 0).toLocaleString(), color: ADMIN_COLORS.success },
     { label: 'Total Ingested', value: (provider.total_jobs_ingested ?? 0).toLocaleString(), color: ADMIN_COLORS.info },
     { label: 'Avg Jobs/Run', value: avgInserted === null ? '—' : avgInserted.toLocaleString(), color: ADMIN_COLORS.textMuted },
     { label: 'Success Rate', value: successRate === null ? '—' : `${successRate}%`, color: successRateColor },

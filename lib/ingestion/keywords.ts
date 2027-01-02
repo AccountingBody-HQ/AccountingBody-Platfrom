@@ -261,6 +261,8 @@ export const KEYWORD_TAXONOMY = {
     'finance transformation', 'financial operations',
     'finance operations', 'insolvency', 'restructuring',
     'forensic account', 'pension accountant', 'pensions administrator', 'reconciliations',
+    // IM2: titles that the sources sent and the list did not know (the refusals of 2 January 2027)
+    'SEC reporting', 'credit and collections', 'collections officer', 'collections specialist', 'technical accounting', 'financial close', 'forensic auditing',
   ],
 
   // ── Study & graduate ──────────────────────────────────────────────────────
@@ -301,7 +303,7 @@ export const WIDE_KEYWORDS: ReadonlySet<string> = new Set<string>([
   'analyst', 'controller', 'business analyst', 'business partnering', 'director of corporate', 'practice manager', 'reporting manager',
   'reporting analyst', 'reporting specialist', 'internal reporting', 'external reporting', 'client reporting', 'capital reporting',
   'international reporting', 'management reporting', 'regional controller', 'pricing manager', 'pricing analyst', 'cost manager', 'cost controller',
-  'commercial analyst', 'revenue operations', 'revenue operations analyst', 'trust manager', 'private client', 'collections manager',
+  'commercial analyst', 'revenue operations', 'revenue operations analyst', 'trust manager', 'private client', 'collections manager', 'collections officer', 'collections specialist',
   'planning and analysis', 'billings manager', 'billings specialist', 'graduate scheme', 'school leaver',
   // things that every business does
   'compliance', 'compliance officer', 'compliance manager', 'compliance analyst', 'risk manager', 'risk analyst', 'operational risk', 'enterprise risk',
@@ -328,12 +330,12 @@ export const OTHER_TRADE = new RegExp('\\b(?:' + [
 // Solicitor"): asked first. Every other title that names both ("Finance & HR Officer", "Accounts and Sales Administrator")
 // is decided by its description.
 export const OTHER_TRADE_OUTRIGHT = new RegExp('\\b(?:' + [
-  'sales (?:manager|executive|representative|rep|advis[eo]r|director|lead|consultant|specialist|associate|agent|development)', '(?:head|director|vp) of sales', 'telesales', 'account executive', 'business development', '(?:head|director|vp) of marketing', 'digital marketing', 'marketing (?:manager|executive|director|officer|assistant|specialist|lead|coordinator|analyst)', 'product (?:manager|owner|designer|marketing)',
+  'sales (?:manager|executive|representative|rep|advis[eo]r|director|lead|consultant|specialist|associate|agent|development)', '(?:head|director|vp) of sales', 'telesales', 'inside sales', 'account executive', 'business development', '(?:head|director|vp) of marketing', 'digital marketing', 'marketing (?:manager|executive|director|officer|assistant|specialist|lead|coordinator|analyst)', 'product (?:manager|owner|designer|marketing)',
   'software (?:account|sales|test\\w*|architect|support|implementation)', 'engineer', 'developer', 'devops', 'programmer', 'architect', 'data scientist', 'machine learning', 'scrum',
   'recruiter', 'recruitment (?:consultant|manager|partner|coordinator|resourcer|specialist|advis[eo]r|lead)', 'talent acquisition', 'solicitor', 'lawyer', 'paralegal', 'attorney', 'legal counsel', 'nurse', 'teacher', 'driver',
   // FN1: auditors and compliance officers of other things than money
   // (SM1, WR1: also with words of that trade between: "Clinical Coding Auditor", "Health and Safety Lead Auditor", "ISO 27001 Lead Auditor". A senior, internal or group auditor in such a trade is ours.)
-  '(?:night|food|safety|environmental|clinical|energy|quality|iso)(?: (?:lead|coding|health|hygiene|safety|environmental|quality|compliance|management|systems?|assurance|control|trials?|[\\d:-]+)){0,3} audit(?:or|ors|ing)?', 'quality (?:assurance|control|management)', 'food safety',
+  '(?:night|food|safety|environmental|clinical|energy|quality|iso)(?: (?:lead|coding|health|hygiene|safety|environmental|quality|compliance|management|systems?|assurance|control|trials?|efficiency|standards|documentation|stock|records|[\\d:-]+)){0,3} audit(?:or|ors|ing)?', 'quality (?:assurance|control|management)', 'food safety',
   '(?:trade|fleet|building|fire|gas|electrical|housing|vehicle|transport|technical|environmental|site|health and safety) compliance',
 ].join('|') + ')\\b', 'i')
 

@@ -232,6 +232,16 @@ export async function completeProviderRun(
     .eq('id', runId)
 }
 
+/** IM2: how many jobs each source brought in over the last 24 hours, from its own runs. (`jobs_today` is set to zero each morning at six, after the night's runs, and showed 0 for most of the day.) Throws when it cannot be read. */
+export async function jobsInADay(now: Date = new Date()): Promise<Record<string, number>> {
+  const { data, error } = await getSupabase('admin').from('provider_runs').select('provider_slug, jobs_inserted').gte('started_at', new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString()).limit(1000)
+  if (error) throw readProblem('jobsInADay: provider runs query failed', error)
+  const sum: Record<string, number> = {}
+  for (const r of (data ?? []) as { provider_slug: string; jobs_inserted: number | null }[]) sum[r.provider_slug] = (sum[r.provider_slug] ?? 0) + (r.jobs_inserted ?? 0)
+  return sum
+}
+export const jobsInADayAll = (sum: Record<string, number> | null): number | null => (sum === null ? null : Object.values(sum).reduce((n, one) => n + one, 0))
+
 // Mark a run as failed
 export async function failProviderRun(
   runId: string,

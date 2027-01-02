@@ -26,7 +26,7 @@ import {
 import { getAdapter } from '@/lib/adapters'
 import { normalise, reslug } from '@/lib/ingestion/normalise'
 import { deduplicate } from '@/lib/ingestion/deduplicate'
-import { validate } from '@/lib/ingestion/validate'
+import { validate, REFUSED_BECAUSE } from '@/lib/ingestion/validate'
 import { computeQualityMetrics, type QualityMetrics } from '@/lib/ingestion/quality'
 import { deriveAlertState, maybeSendProviderAlert } from '@/lib/provider-alerts'
 import { reportServerError } from '@/lib/report-error'
@@ -170,7 +170,7 @@ async function importProvider(slug: string, trigger: ImportTrigger): Promise<Pro
     const { jobs: rawJobs, pagesFetched, totalAvailable } = adapterResult
 
     const normalised = rawJobs.map(raw => normalise(raw, provider))
-    const { valid, rejected } = validate(normalised, provider.enforce_relevance ?? false)
+    const { valid, rejected, rejectionReasons } = validate(normalised, provider.enforce_relevance ?? false)
 
     // Log validation rejections
     for (const job of rejected) {
@@ -179,7 +179,7 @@ async function importProvider(slug: string, trigger: ImportTrigger): Promise<Pro
         run.id,
         'VALIDATE_FAILED',
         'VALIDATION_REJECT',
-        `Job "${job.title}" at "${job.application_url}" failed validation`,
+        `Job "${job.title}" at "${job.application_url}" was not taken: ${REFUSED_BECAUSE[rejectionReasons.get(job.slug) ?? ''] ?? 'it failed validation'}`,
         { source_job_id: job.source_job_id }
       )
     }

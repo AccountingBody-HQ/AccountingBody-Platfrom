@@ -315,7 +315,7 @@ describe('job retention set-up', () => {
       { path: '/api/cron/adviser-door', schedule: '*/2 * * * *' },
       { path: '/api/cron/film-pages', schedule: '41 * * * *' },
       { path: '/api/cron/newsletter', schedule: '9,24,39,54 * * * *' },
-      { path: '/api/cron/waiting-reminder', schedule: '12 8 * * 1-5' },
+      { path: '/api/cron/waiting-reminder', schedule: '12 8,10 * * 1-5' },
     ])
   })
 

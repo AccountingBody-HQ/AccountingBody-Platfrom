@@ -29,8 +29,8 @@ export const TOO_LATE_MS = 6 * 60 * 60 * 1000
 /** SM1: and a wait has an end too: two days after its time an issue no longer begins by itself while a send waits for a person. WR1: a healthy send may need longer than that (80 e-mails a day): behind it the issue keeps its time. */
 export const WAIT_MOST_MS = 48 * 60 * 60 * 1000
 
-/** Whether a send waits for a person. When that cannot be read, nothing is taken off. */
-const heldByAQuestion = async (supabase: Db): Promise<boolean> => ((await waitingCount(supabase, 'sendAsks')).count ?? 0) > 0
+/** Whether a send of the same site waits for a person (IM2: a question on the other site holds nothing up). When that cannot be read, nothing is taken off. */
+const heldByAQuestion = async (supabase: Db, platform: string): Promise<boolean> => ((await waitingCount(supabase, 'sendAsks').eq('platform', platform)).count ?? 0) > 0
 
 export type TimetableResult = { kind: 'done'; begun: number; moved: number; ended: number; sent: number; asks: number; late: number } | { kind: 'server-error' }
 
@@ -46,11 +46,13 @@ export async function runNewsletterTimetable({ supabase, resend, clock = () => n
   }
   const begunNow = new Set<string>()
   for (const issue of (due.data ?? []) as unknown as IssueRow[]) {
-    const late = clock().getTime() - Math.max(Date.parse(issue.begin_at ?? ''), issue.moved_at ? Date.parse(issue.moved_at) : 0) > TOO_LATE_MS || (clock().getTime() - Date.parse(issue.begin_at ?? '') > WAIT_MOST_MS && await heldByAQuestion(supabase))
+    const late = clock().getTime() - Math.max(Date.parse(issue.begin_at ?? ''), issue.moved_at ? Date.parse(issue.moved_at) : 0) > TOO_LATE_MS
     const begun = late ? null : await startIssue({ supabase, id: issue.id, seen: issue.body_hash, now: clock(), due: true })
     if (begun?.kind === 'server-error') return { kind: 'server-error' }
     if (begun?.kind === 'started') { tally.begun++; begunNow.add(issue.id); continue }
-    if (begun?.kind === 'no-room' || begun?.kind === 'another-running') {
+    // IM2: asked only when the way is not free: an issue that can begin now begins.
+    const given = begun?.kind === 'another-running' && clock().getTime() - Date.parse(issue.begin_at ?? '') > WAIT_MOST_MS && await heldByAQuestion(supabase, issue.platform)
+    if (!given && (begun?.kind === 'no-room' || begun?.kind === 'another-running')) {
       // Asked again at the next run; this one leaves its mark, so that waiting is not taken for lateness.
       const { error } = await supabase.from('newsletter_sends').update({ moved_at: clock().toISOString() }).eq('id', issue.id).eq('state', 'tested').select('id')
       if (error) reportServerError('newsletter wait not marked', error, { area: 'cron' })
@@ -64,7 +66,7 @@ export async function runNewsletterTimetable({ supabase, resend, clock = () => n
     }
     // Too late, nobody to write to, or words that no longer fit their test: the time is taken off, and the issue stands as tested.
     tally.late++
-    reportServerError('newsletter did not begin at its time', new Error('see the newsletter screen'), { area: 'cron', code: late ? 'late' : begun?.kind })
+    reportServerError('newsletter did not begin at its time', new Error('see the newsletter screen'), { area: 'cron', code: late || given ? 'late' : begun?.kind })
     const { error } = await supabase.from('newsletter_sends').update({ begin_at: null }).eq('id', issue.id).eq('state', 'tested').eq('begin_at', issue.begin_at ?? '').select('id')   // SM1: only the time that was read: one that a person set a moment ago stands
     if (error) {
       console.error('newsletter time not taken off', errorCode(error))

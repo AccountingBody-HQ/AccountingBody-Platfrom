@@ -36,7 +36,13 @@ describe('RL2: a title that names our work and another trade', () => {
     it(`SM1, ${t}: another trade`, () => { expect([isRelevantByText(t, ANY), isRelevantByText(t, SELLS)]).toEqual([false, false]) })
   for (const t of ['Energy Sector Senior Auditor', 'Energy - Senior Auditor', 'Food Group Auditor', 'Clinical Services Graduate Auditor', 'Account Payable Clerk', 'Account Receivable Specialist', 'Senior Account Payable Officer'])
     it(`WR1, ${t}: ours`, () => { expect(isRelevantByText(t, ANY)).toBe(true) })
-  for (const t of ['Quality Management Systems Auditor', 'Food Hygiene Auditor', 'Clinical Trials Auditor', 'ISO 9001:2015 Lead Auditor']) it(`WR1, ${t}: another trade`, () => { expect(isRelevantByText(t, ANY)).toBe(false) })
+  for (const t of ['Quality Management Systems Auditor', 'Food Hygiene Auditor', 'Clinical Trials Auditor', 'ISO 9001:2015 Lead Auditor', 'Energy Efficiency Auditor', 'Food Standards Auditor', 'Clinical Documentation Auditor', 'Night Stock Auditor']) it(`WR1, ${t}: another trade`, () => { expect(isRelevantByText(t, ANY)).toBe(false) })
+  // IM2: read from the refusals of the live sources on 2 January 2027.
+  for (const t of ['Manager, SEC Reporting', 'Sr Manager, Credit and Collections', 'Account Executive (Account Receivable)', 'Accounts Receivables Specialist', 'Accounts Payable / Customer Service Officer', 'Finance and Administration Manager', 'Senior Manager, Global Revenue and Partner Finance', 'Credit Officer', 'Accounts - Temp Pool'])
+    it(`IM2, ${t}: ours`, () => { expect(isRelevantByText(t, ANY)).toBe(true) })
+  for (const t of ['Fleet Manager', 'Merchandise Planner', 'Technical Account Manager (Outsourced)', 'Head of Sales (Remote)', 'Senior Building Surveyor', 'Accounts Receivable Software Engineer', 'Accounts Payable Product Manager', 'Inside Sales, Accounts Payable Automation'])
+    it(`IM2, ${t}: another trade`, () => { expect([isRelevantByText(t, ANY), isRelevantByText(t, SELLS)]).toEqual([false, false]) })
+  for (const t of ['Cash Manager', 'Collections Officer', 'Head of Credit', 'HR & Accounts Executive']) it(`IM2, ${t}: its description decides`, () => { expect([isRelevantByText(t, ANY), isRelevantByText(t, FIN)]).toEqual([false, true]) })
   it('SM1: "Account Specialist" says nothing of our work by itself: its description decides', () => { expect([isRelevantByText('Account Specialist', ANY), isRelevantByText('Account Specialist', FIN)]).toEqual([false, true]) })
   it('no word of the taxonomy that names accounting or finance is called another trade outright', () => { expect(ACCOUNTING_FINANCE_KEYWORDS.filter(k => !WIDE_KEYWORDS.has(k) && OTHER_TRADE_OUTRIGHT.test(k))).toEqual([]) })
   it('the team\'s second look never reaches an employer\'s own listing', () => {

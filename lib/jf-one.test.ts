@@ -64,7 +64,9 @@ vi.mock('@/lib/providers', async (importOriginal) => ({
 }))
 vi.mock('@/lib/adapters', () => ({ getAdapter: vi.fn() }))
 vi.mock('@/lib/ingestion/validate', () => ({
-  validate: vi.fn((jobs: { title: string }[]) => ({
+  REFUSED_BECAUSE: { DESCRIPTION_TOO_SHORT: 'its description is shorter than 30 signs' },
+  validate: vi.fn((jobs: { title: string; slug: string }[]) => ({
+    rejectionReasons: new Map(jobs.map((job) => [job.slug, 'DESCRIPTION_TOO_SHORT'])),
     valid: jobs.filter((job) => !job.title.startsWith('Rejected')),
     rejected: jobs.filter((job) => job.title.startsWith('Rejected')),
   })),
