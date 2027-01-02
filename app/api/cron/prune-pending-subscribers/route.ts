@@ -2,14 +2,19 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
 import { errorCode } from '@/lib/recycle-bin'
+import { mailDoor } from '@/lib/mail-door'
+import { RETURNS_DAYS, readReturns, type MailList } from '@/lib/newsletter-returns'
 import { dataRetentionMode, runDataRetention, type DataRetentionResult } from '@/lib/data-retention'
 
 // Daily at 06:30 UTC (vercel.json). Step 1 removes pending newsletter
 // sign-ups whose confirmation link has expired. Step 2 runs the personal-data
 // clean-up (lib/data-retention.ts): it counts the rows that are past their
 // approved keeping period and deletes them only when RETENTION_DELETE is
-// exactly "on". A step-2 failure never fails or undoes step 1. The answer is
-// { pruned, retention: { mode, rules } } (counts and error codes only).
+// exactly "on". A step-2 failure never fails or undoes step 1. Step 3 (PV1)
+// asks the mail service which addresses bounced or complained in the last week
+// and takes them off the newsletter's list; its failure changes nothing else.
+// The answer is { pruned, retention: { mode, rules }, returns } (counts and
+// error codes only).
 
 export const dynamic = 'force-dynamic'
 // force-dynamic alone does NOT stop Next caching fetch() calls in route
@@ -76,7 +81,18 @@ export async function GET(req: NextRequest) {
       retention = { mode, error: 'failed' }
     }
 
-    return NextResponse.json({ pruned, retention })
+    // Step 3: within what is left of the route's 60 s (the last page is asked for by second 40).
+    let returns: { kind: string; bounced?: number; complained?: number } = { kind: 'failed' }
+    try {
+      const mail = mailDoor('newsletter')
+      const r = await readReturns({ supabase, list: ((page: { limit: number; after?: string }) => mail.emails.list(page)) as MailList, since: new Date(startedAt - RETURNS_DAYS * 24 * 60 * 60 * 1000), deadline: startedAt + 40_000 })
+      returns = r.kind === 'read' ? { kind: 'read', ...r.off } : { kind: r.kind }
+    } catch (err: unknown) {
+      console.error('cron/prune-pending-subscribers: returns not read', errorCode(err))
+      reportServerError('newsletter returns failed', err, { area: 'cron' })
+    }
+
+    return NextResponse.json({ pruned, retention, returns })
   } catch (err: unknown) {
     console.error('cron/prune-pending-subscribers: fatal error', errorCode(err))
     reportServerError('pending subscriber cleanup failed', err, { area: 'cron' })

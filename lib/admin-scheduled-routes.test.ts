@@ -22,6 +22,7 @@ const jar = vi.hoisted(() => ({ token: undefined as string | undefined }))
 vi.mock('resend', () => ({
   Resend: class {
     emails = {
+      list: async () => ({ data: { object: 'list', has_more: false, data: [] }, error: null }), // PV1
       send: async (message: { to: unknown; subject: unknown }) => {
         sent.push({ to: message.to, subject: message.subject })
         return { data: { id: 'email' }, error: null }
@@ -503,6 +504,7 @@ const scenarios: Scenario[] = [
       body: {
         pruned: 3,
         retention: { mode: 'count', rules: Object.fromEntries(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9'].map((r) => [r, { due: 3, deleted: 0 }]).concat([['R10', { due: 0, deleted: 0 }], ['R11', { due: 0, deleted: 0 }]])) },
+        returns: { kind: 'read', bounced: 0, complained: 0 },
       },
       dbRequests: 12,
     },

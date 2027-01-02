@@ -43,7 +43,7 @@ export const AREA_PAGE = 50
 const db = () => getServerSupabase('admin')
 const failed = (what: string, error: unknown) => Object.assign(new Error(`adviser desk: ${what}`), { code: errorCode(error) })
 const KEY_GONE = '$1$2[removed]', VALUE = String.raw`(["']?\s*[=:]\s*["']?)(?:(?:bearer|basic|token|digest|apikey)\s+)?[^\s&"',}]+`
-const KEY_IN_WORDS = new RegExp(String.raw`(?<![\p{L}\p{N}])((?:[\p{L}\p{N}]+[_-])*(?:app|api|access|client|user|account|session|secret|private|publisher|auth)?(?:id|key|token|secret|password|passwd|signature))` + VALUE, 'giu')
+const KEY_IN_WORDS = new RegExp(String.raw`(?<![\p{L}\p{N}])((?:[\p{L}\p{N}]+[_-])*(?:app|api|access|client|user|account|session|secret|private|publisher|auth)?(?:id|key|token|secret|password|passwd|signature)|[\p{L}\p{N}_-]*(?:(?<!tur|mon|don|hoc|joc)key|token|secret|password|passwd)(?:id)?)` + VALUE, 'giu')
 const KEY_IN_ONE = new RegExp(String.raw`(?<![\p{L}\p{N}])([\p{L}\p{N}_-]*[a-z0-9](?:I[dD]|K[eE][yY]|T[oO][kK][eE][nN]|S[eE][cC][rR][eE][tT]))` + VALUE, 'gu')
 /** A source's own error can quote the address it was asked at, with a key in it: of an address only the host stays. */
 export const withoutAddresses = (text: string): string => text.replace(/\b(https?:\/\/)(?:[^\s\/@]*@)?([^\s\/?#]+)[^\s"'<>)]*/gi, '$1$2')

@@ -577,6 +577,12 @@ const REPORTING: Record<string, string[]> = {
     "reportServerError('admin newsletter link not made', error, { area: 'admin' })",
     "reportServerError('admin newsletter hour not counted', counted.error, { area: 'admin' })",
   ],
+  'lib/newsletter-returns.ts:readReturns': [
+    "reportServerError('admin newsletter returns not answered', error, { area: 'admin' })",
+    "reportServerError('admin newsletter returns refused', answer.error, { area: 'admin' })",
+    "reportServerError('admin newsletter returns row not read', error, { area: 'admin' })",
+    "reportServerError('admin newsletter returns row not written', unwritten, { area: 'admin' })",
+  ],
   'lib/newsletter-send.ts:keep': ["reportServerError('admin newsletter progress not recorded', error, { area: 'admin' })"],
   'lib/newsletter-send.ts:mark': ["reportServerError('admin newsletter mark not written', error, { area: 'admin' })"],
   'lib/newsletter-send.ts:unmark': ["reportServerError('admin newsletter mark not cleared', error, { area: 'admin' })"],

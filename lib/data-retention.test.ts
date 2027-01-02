@@ -393,6 +393,7 @@ describe('the daily cron (step 2 of /api/cron/prune-pending-subscribers)', () =>
     expect(await res.json()).toStrictEqual({
       pruned: 1,
       retention: { mode: 'count', rules: Object.fromEntries((Object.keys(DUE_NOW) as RetentionRuleId[]).map((id) => [id, { due: DUE_NOW[id], deleted: 0 }])) },
+      returns: { kind: 'failed' }, // no key of the mail service here: lib/newsletter-returns.test.ts has the step itself
     })
     expect(deletes().map((r) => r.table)).toStrictEqual(['email_subscribers'])
     expect(deletes()[0].params).toContainEqual(['status', 'eq.pending'])
@@ -412,9 +413,9 @@ describe('the daily cron (step 2 of /api/cron/prune-pending-subscribers)', () =>
     vi.mocked(runDataRetention).mockRejectedValueOnce(Object.assign(new Error('boom ada@example.com'), { code: 'XX000' }))
     const res = await prunePending(cronRequest())
     expect(res.status).toBe(200)
-    expect(await res.json()).toStrictEqual({ pruned: 1, retention: { mode: 'count', error: 'failed' } })
+    expect(await res.json()).toStrictEqual({ pruned: 1, retention: { mode: 'count', error: 'failed' }, returns: { kind: 'failed' } })
     expect(db.tables.email_subscribers).toStrictEqual([])
-    expect(errorLogs).toStrictEqual(['cron/prune-pending-subscribers: data retention failed XX000'])
+    expect(errorLogs).toStrictEqual(['cron/prune-pending-subscribers: data retention failed XX000', 'cron/prune-pending-subscribers: returns not read unknown'])
   })
 
   it('the time budget counts from the start of the route', async () => {

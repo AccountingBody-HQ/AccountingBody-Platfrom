@@ -113,6 +113,8 @@ export default async function SubscribersPage({
             <option value="">All statuses</option>
             <option value="subscribed">Subscribed</option>
             <option value="unsubscribed">Unsubscribed</option>
+            <option value="bounced">Could not be reached</option>
+            <option value="complained">Marked as spam</option>
           </select>
           <select name="source" aria-label="Source" defaultValue={source}
             className="rounded-xl px-3 py-2 text-sm focus:outline-none"
@@ -156,7 +158,7 @@ export default async function SubscribersPage({
                       <span className="text-xs" style={{ color: '#7c8aa5' }}>{item.source}</span>
                     )}
                     <span className="text-xs" style={{ color: '#7c8aa5' }}>
-                      {londonDate(item.subscribed_at)}{item.status === 'unsubscribed' && item.unsubscribed_at ? ' · left ' + londonDate(item.unsubscribed_at) : ''}
+                      {londonDate(item.subscribed_at)}{['unsubscribed', 'bounced', 'complained'].includes(item.status) && item.unsubscribed_at ? ' · left ' + londonDate(item.unsubscribed_at) : ''}
                     </span>
                   </div>
                 </div>

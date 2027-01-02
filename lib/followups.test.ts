@@ -64,6 +64,7 @@ vi.mock('@/lib/providers', async (importOriginal) => {
 vi.mock('resend', () => ({
   Resend: class {
     emails = {
+      list: async () => ({ data: { object: 'list', has_more: false, data: [] }, error: null }), // PV1
       send: async (message: unknown) => {
         state.emails.push(message)
         if (state.emailRefused) return { data: null, error: { name: 'validation_error', statusCode: 422, message: 'provider detail' }, headers: {} }
@@ -294,6 +295,7 @@ const SCHEDULED: {
       body: {
         pruned: 0,
         retention: { mode: 'count', rules: Object.fromEntries(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11'].map((r) => [r, { due: 0, deleted: 0 }])) },
+        returns: { kind: 'read', bounced: 0, complained: 0 },
       },
     },
   },
