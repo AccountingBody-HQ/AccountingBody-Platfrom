@@ -442,8 +442,8 @@ function MobileMenu({ open, onClose, onSearch, sections, isEthioTax }: { open: b
       {/* Drawer */}
       <div
         className={`fixed top-0 right-0 h-full w-[88vw] max-w-sm bg-white z-50 flex flex-col
-          shadow-2xl transition-transform duration-300 ease-decelerate xl:hidden
-          ${open ? 'translate-x-0' : 'translate-x-full'}
+          transition-transform duration-300 ease-decelerate xl:hidden
+          ${open ? 'translate-x-0 shadow-2xl' : 'translate-x-full'}
         `}
         role="dialog"
         aria-modal="true"

@@ -258,6 +258,8 @@
     color: var(--text-secondary);
   }
   tr:hover td { background-color: var(--color-slate-50); }
+  /* PV1: a table on the team's dark screens: the pale row under the mouse made its white words vanish. */
+  .table-dark tr:hover td { background-color: rgba(255, 255, 255, 0.05); }
 
   /* ── Code ─────────────────────────────────────────────────── */
   code, kbd, samp {

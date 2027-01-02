@@ -187,7 +187,7 @@ export default async function ProvidersPage() {
                 background-color: ${ADMIN_COLORS.borderLight} !important;
               }
             `}</style>
-            <table className="w-full" style={{ borderCollapse: 'collapse' }}>
+            <table className="table-dark w-full" style={{ borderCollapse: 'collapse' }}>
               <thead>
                 <tr style={{ background: ADMIN_COLORS.bg }}>
                   <th className="text-left px-6 py-3 font-bold" style={{ color: ADMIN_COLORS.textDim, fontSize: 11, letterSpacing: '0.06em', textTransform: 'uppercase' }}>Provider</th>

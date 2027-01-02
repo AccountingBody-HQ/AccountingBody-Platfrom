@@ -4,6 +4,7 @@ import { getServerSupabase } from '@/lib/supabase-server'
 import { adminListNote, readAdminList } from '@/lib/admin-list'
 import ListNote from '@/components/roodber8/ListNote'
 import NewsletterIssue, { type Opened, type Running, type Waiting } from '@/components/roodber8/NewsletterIssue'
+import IssueCame from '@/components/roodber8/IssueCame'
 import { requireAdmin } from '@/lib/admin-auth'
 import { unstable_noStore as noStore } from 'next/cache'
 import { londonDate } from '@/lib/admin-records'
@@ -51,7 +52,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
         <p className="text-sm" style={{ color: '#8a98b3' }}>No issue has been written yet.</p>
       ) : (
         <div className="relative rounded-2xl border overflow-x-auto" style={{ background: '#0d1424', borderColor: '#1a2238' }}>
-          <table className="w-full text-sm">
+          <table className="table-dark w-full text-sm">
             <caption className="sr-only">The issues of the newsletter, the newest first</caption>
             <thead>
               <tr style={{ color: '#8a98b3' }}>
@@ -65,7 +66,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
                   <td className="px-4 py-3 text-white whitespace-nowrap">{SITE_NAMES[issue.platform]}</td>
                   <td className="px-4 py-3 text-white break-words">{issue.subject}</td>
                   <td className="px-4 py-3 text-white whitespace-nowrap">{stateWords(issue)}{(issue.state === 'draft' || issue.state === 'tested') && <> · <a href={`?draft=${issue.id}`} className="underline" style={{ color: '#e8b030' }}>Open<span className="sr-only"> the draft {issue.subject}</span></a></>}{issue.state === 'sending' && <> · <a href={`?send=${issue.id}`} className="underline" style={{ color: '#e8b030' }}>Open<span className="sr-only"> the send {issue.subject}</span></a></>}</td>
-                  <td className="px-4 py-3 text-white whitespace-nowrap">{issue.state === 'sending' || issue.state === 'sent' ? `${issue.sent.toLocaleString('en-GB')} of ${issue.total.toLocaleString('en-GB')}${issue.failed ? `, ${issue.failed} stepped over` : ''}` : '—'}</td>
+                  <td className="px-4 py-3 text-white whitespace-nowrap">{issue.state === 'sending' || issue.state === 'sent' ? `${issue.sent.toLocaleString('en-GB')} of ${issue.total.toLocaleString('en-GB')}${issue.failed ? `, ${issue.failed} stepped over` : ''}` : '—'}{issue.started_at && <IssueCame id={issue.id} subject={issue.subject} />}</td>
                 </tr>
               ))}
             </tbody>

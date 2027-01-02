@@ -90,7 +90,7 @@ export const CALC_SECTIONS: readonly CalcSection[] = [
       fields: [f('ebit', 'Operating Profit (£)', '40000'), f('int', 'Interest Expense (£)', '8000')],
       calculate: v => { const n = read(v, ['ebit', 'int']); if (!n || n.int === 0) return null; const cover = n.ebit / n.int; return [r('Interest Cover', times(cover)), r('Rule of thumb', cover >= 2 ? '2x or more: often seen as adequate' : 'Below 2x: often seen as low')] } },
     { title: 'Earnings Per Share', tag: 'Investment', description: 'EPS and Price to Earnings ratio.',
-      fields: [f('profit', 'Profit After Tax (£)', '50000'), f('shares', 'Number of Shares', '100000'), f('price', 'Share Price (£)', '5')],
+      fields: [f('profit', 'Profit After Tax and Preference Dividends (£)', '50000'), f('shares', 'Number of Shares', '100000'), f('price', 'Share Price (£)', '5')],
       calculate: v => { const n = read(v, ['profit', 'shares'], ['price']); if (!n || n.shares <= 0) return null; const eps = n.profit / n.shares; return [r('EPS', `${eps < 0 ? '-' : ''}£${Math.abs(eps).toFixed(4)}`), r('P/E Ratio', n.price > 0 && eps > 0 ? times(n.price / eps) : NONE)] } },
   ] },
   { title: 'Management Accounting', color: '#00857A', calculators: [
@@ -108,7 +108,7 @@ export const CALC_SECTIONS: readonly CalcSection[] = [
       calculate: v => { const n = read(v, ['oh', 'act']); if (!n || n.act <= 0) return null; return [r('OAR', `${money(n.oh / n.act)} per hour`)] } },
     { title: 'Economic Order Quantity', tag: 'Inventory', description: 'The order size at which ordering and holding cost the least together.',
       fields: [f('demand', 'Annual Demand (units)', '10000'), f('order', 'Cost per Order (£)', '45'), f('hold', 'Holding Cost per Unit a Year (£)', '4')],
-      calculate: v => { const n = read(v, ['demand', 'order', 'hold']); if (!n || n.demand <= 0 || n.order <= 0 || n.hold <= 0) return null; const q = Math.sqrt(2 * n.order * n.demand / n.hold); return [r('EOQ', units(Math.round(q))), r('Orders a Year', (n.demand / q).toFixed(1)), r('Ordering + Holding Cost a Year', money(Math.sqrt(2 * n.order * n.demand * n.hold)))] } },
+      calculate: v => { const n = read(v, ['demand', 'order', 'hold']); if (!n || n.demand <= 0 || n.order <= 0 || n.hold <= 0) return null; const q = Math.sqrt(2 * n.order * n.demand / n.hold); return [r('EOQ', units(q < 1 ? q : Math.round(q))), r('Orders a Year', (n.demand / q).toFixed(1)), r('Ordering + Holding Cost a Year', money(Math.sqrt(2 * n.order * n.demand * n.hold)))] } },
   ] },
   { title: 'Investment Appraisal', color: '#C9982A', calculators: [
     { title: 'Payback Period', tag: 'Appraisal', description: 'How long to recover the initial investment.',

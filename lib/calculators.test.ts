@@ -63,6 +63,7 @@ describe('what goes wrong quietly', () => {
   it('years without end do not keep the browser busy, and half a year is not taken for a whole one', () => {
     for (const title of ['NPV Calculator', 'Compound Interest', 'Reducing Balance Depreciation']) for (const years of [1e12, MOST_YEARS + 1, 2.5, 0, -1]) { const typed = title === 'NPV Calculator' ? [1, 1, 1, years] : [1, 1, years], t = Date.now(); expect([title, years, run(title, ...typed)]).toEqual([title, years, { 'Please check': `Whole years, from 1 to ${MOST_YEARS}` }]); expect(Date.now() - t).toBeLessThan(200) }
   })
+  it('an order smaller than one unit is not called none', () => { expect(run('Economic Order Quantity', 1, 1, 100)).toEqual({ 'EOQ': '0.14 units', 'Orders a Year': '7.1', 'Ordering + Holding Cost a Year': '£14.14' }) })
   it('the decision on a present value: gain, loss, neither', () => { expect([run('NPV Calculator', 100, 110, 10, 1), run('NPV Calculator', 101, 110, 10, 1), run('NPV Calculator', 99, 110, 10, 1)].map(x => x?.Decision)).toEqual(['NPV is nil: no gain and no loss', 'Reject (NPV negative)', 'Accept (NPV positive)']) })
   it('no answer says Infinity or NaN, whatever is typed; nothing typed gives nothing', () => {
     const odd = ['', '0', '-1', '1', '0.1', '1e308', '-1e308', '99', 'x']

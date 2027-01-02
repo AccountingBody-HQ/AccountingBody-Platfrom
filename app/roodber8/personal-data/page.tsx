@@ -258,7 +258,7 @@ export default function PersonalDataPage() {
               </h2>
               {s.note && s.count > 0 && <p className="text-xs mt-1" style={C.muted}>{s.note}</p>}
               {s.count > 0 && (
-                <div className="overflow-x-auto"><table className="w-full text-sm mt-3">
+                <div className="overflow-x-auto"><table className="table-dark w-full text-sm mt-3">
                   <thead>
                     <tr className="text-left" style={C.muted}>
                       <th className="py-1 pr-4 font-medium">Date</th>

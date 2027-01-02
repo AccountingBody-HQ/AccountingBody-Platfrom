@@ -1,0 +1,77 @@
+// PV1: what came of the e-mails that went out (the marketing suite, D1309: bounces and complaints read back). Server only.
+//
+// - The mail service keeps, for every e-mail it sent for us, the last thing that happened to it. It is ASKED, with the key we
+//   have: no webhook, no new secret, no tracking pixel, nothing about opening or reading is used or shown.
+// - An address that could not be reached, or whose owner marked an e-mail of ours as spam, gets no further issue: its row on the
+//   newsletter's list goes from 'subscribed' to 'bounced' or 'complained' (on both sites). Nothing is deleted. Who confirms the
+//   address anew AFTER that e-mail is a reader again, and an older e-mail never undoes that.
+// - Nothing of the answer is kept but that one word. Log lines carry a short label and a code, never an address.
+import { reportServerError } from './report-error'
+import { errorCode, findSubscriber, newsletterBrand } from './newsletter-signup'
+import type { NewsletterPlatform } from './newsletter-tokens'
+import type { getServerSupabase } from './supabase-server'
+
+type Db = ReturnType<typeof getServerSupabase>
+export type KeptMail = { id: string; to: string[] | string; from: string; subject: string; created_at: string; last_event: string }
+export type MailList = (page: { limit: number; after?: string }) => Promise<{ data: { data: KeptMail[]; has_more: boolean } | null; error: { name?: unknown } | null }>
+export type Came = { delivered: number; bounced: number; complained: number; waiting: number; failed: number }
+export type Returns = { kind: 'read'; read: number; whole: boolean; off: { bounced: number; complained: number }; came: Came } | { kind: 'key' | 'failed' | 'database' }
+
+const PAGE = 100
+/** At most this many pages of a hundred in one look. */
+export const MOST_PAGES = 10
+/** How far back the daily look goes: a complaint can come days after the e-mail. */
+export const RETURNS_DAYS = 7
+const WAIT_MS = 8_000, PAUSE_MS = 600
+
+/** One word of the mail service, as we use it. 'opened' and 'clicked' say no more here than that the e-mail arrived. */
+export const cameOf = (event: string): keyof Came => (['delivered', 'opened', 'clicked'].includes(event) ? 'delivered' : event === 'bounced' || event === 'suppressed' ? 'bounced' : event === 'complained' ? 'complained' : event === 'failed' || event === 'canceled' ? 'failed' : 'waiting')
+
+/** The moment of an e-mail; the service writes "2026-12-31 10:00:00.1+00" as well as the usual form. */
+export const momentOf = (text: string): number => Date.parse(text.trim().replace(' ', 'T').replace(/([+-]\d\d)$/, '$1:00'))
+
+const inTime = <T>(work: Promise<T>): Promise<T> => { let t: ReturnType<typeof setTimeout>; return Promise.race([work, new Promise<never>((_, no) => { t = setTimeout(() => no(new Error('timeout')), WAIT_MS) })]).finally(() => clearTimeout(t)) }
+
+/**
+ * Looks at the e-mails sent since `since`, newest first, and takes the addresses off that must not be written to again.
+ * `issue`: count what came of this issue alone (by its site's name, its subject and its time; a test has another subject).
+ * `deadline`: no further page is asked for after this moment. What was done stays done; the next look goes on.
+ */
+export async function readReturns({ supabase, list, since, issue, deadline = Infinity, pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms)) }: {
+  supabase: Db; list: MailList; since: Date; issue?: { platform: NewsletterPlatform; subject: string; started_at?: string | null }; deadline?: number; pause?: (ms: number) => Promise<void>
+}): Promise<Returns> {
+  const came: Came = { delivered: 0, bounced: 0, complained: 0, waiting: 0, failed: 0 }, off = { bounced: 0, complained: 0 }
+  const sender = issue ? newsletterBrand(issue.platform).name + ' <' : '', begun = issue?.started_at ? Date.parse(issue.started_at) : 0
+  const bad = new Map<string, { state: 'bounced' | 'complained'; at: number }>()
+  let after: string | undefined, read = 0, whole = false
+  for (let page = 0; page < MOST_PAGES && Date.now() < deadline; page++) {
+    if (page > 0) await pause(PAUSE_MS)
+    let answer: Awaited<ReturnType<MailList>>
+    try { answer = await inTime(list({ limit: PAGE, ...(after ? { after } : {}) })) } catch (error) { console.error('newsletter returns: no answer', errorCode(error)); reportServerError('admin newsletter returns not answered', error, { area: 'admin' }); return { kind: 'failed' } }
+    if (answer.error || !answer.data) {
+      // A key that may only send is a good key; it just cannot answer this.
+      if (answer.error?.name === 'restricted_api_key') return { kind: 'key' }
+      console.error('newsletter returns: refused', errorCode({ code: answer.error?.name })); reportServerError('admin newsletter returns refused', answer.error, { area: 'admin' }); return { kind: 'failed' }
+    }
+    const mails = answer.data.data
+    for (const mail of mails) {
+      const at = momentOf(mail.created_at); if (at < since.getTime()) { whole = true; break }
+      read++; const end = cameOf(mail.last_event)
+      if (issue && at >= begun && mail.subject === issue.subject && mail.from.startsWith(sender)) came[end]++
+      // The newest word on an address counts once; a complaint weighs more than a bounce.
+      if (end === 'bounced' || end === 'complained') for (const to of [mail.to].flat()) { const address = to.trim().toLowerCase(), old = bad.get(address); if (!old || (end === 'complained' && old.state === 'bounced')) bad.set(address, { state: end, at: Math.max(at, old?.at ?? 0) }) }
+    }
+    if (whole || !answer.data.has_more || mails.length === 0) { whole = true; break }
+    after = mails[mails.length - 1].id
+  }
+  for (const [address, { state, at }] of bad) for (const platform of ['ab', 'et'] as const) {
+    const { row, error } = await findSubscriber(supabase, address, platform, ['subscribed'])
+    if (error) { console.error('newsletter returns: row not read', errorCode(error)); reportServerError('admin newsletter returns row not read', error, { area: 'admin' }); return { kind: 'database' } }
+    // Confirmed anew after that e-mail: a reader again.
+    if (!row || (row.last_confirmation_sent_at && Date.parse(row.last_confirmation_sent_at) > at)) continue
+    const { data, error: unwritten } = await supabase.from('email_subscribers').update({ status: state, unsubscribed_at: new Date().toISOString() }).eq('id', row.id).eq('status', 'subscribed').select('id')
+    if (unwritten) { console.error('newsletter returns: row not written', errorCode(unwritten)); reportServerError('admin newsletter returns row not written', unwritten, { area: 'admin' }); return { kind: 'database' } }
+    off[state] += (data ?? []).length
+  }
+  return { kind: 'read', read, whole, off, came }
+}

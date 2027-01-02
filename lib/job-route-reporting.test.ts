@@ -96,6 +96,7 @@ vi.mock('@/lib/adapters', async (importOriginal) => ({
 vi.mock('resend', () => ({
   Resend: class {
     emails = {
+      list: async () => ({ data: { object: 'list', has_more: false, data: [] }, error: null }), // PV1
       send: async (message: unknown) => {
         state.emails.push(message)
         return { data: { id: 'email' }, error: null, headers: {} }
@@ -836,7 +837,7 @@ describe('job route reporting', () => {
   const SOURCES: [string, number][] = [
     ['app/api/cron/expire-jobs/route.ts', 1],
     // PRIV-2 S4: the second step (personal-data clean-up) reports on its own.
-    ['app/api/cron/prune-pending-subscribers/route.ts', 2],
+    ['app/api/cron/prune-pending-subscribers/route.ts', 3], // PV1: the third step, the returned e-mails, too
     ['app/api/cron/prune-saved-jobs/route.ts', 1],
     ['lib/ingestion/run-provider-import.ts', 3],
     ['app/api/ingest/orchestrator/route.ts', 3],

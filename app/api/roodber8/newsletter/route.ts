@@ -6,6 +6,8 @@ import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
 import { ISSUE_WORDS, isIssueId, readIssue, saveIssueDraft, sendIssueBatch, startIssue, stopIssue, testIssue } from '@/lib/newsletter-send'
+import { readReturns, type MailList } from '@/lib/newsletter-returns'
+import { CAME_WORDS, cameWords } from '@/lib/newsletter-words'
 import { weekJobsBlock } from '@/lib/newsletter-jobs'
 import { askIssueDraft, briefNotes, issuePrompt, readDraft, weekMaterial, type ReadDraft, type WeekMaterial } from '@/lib/newsletter-brief'
 
@@ -93,6 +95,16 @@ export async function POST(req: NextRequest) {
       if (result.kind === 'not-sending') return say(ISSUE_WORDS.notSending, 409)
       if (result.kind === 'server-error') return say(ISSUE_WORDS.batchUnsure, 500)
       return NextResponse.json({ ok: true, state: result.kind, why: result.kind === 'stopped' ? result.why : null, back: result.kind === 'stopped' ? result.back ?? null : null, who: result.kind === 'stopped' ? result.who ?? null : null, sent: result.sent, failed: result.failed, total: issue.total })
+    }
+
+    // PV1: what came of an issue that went out; addresses that bounced or complained leave the list with the same look.
+    if (body.action === 'came') {
+      const issue = await readIssue(supabase, id)
+      if (issue === 'error') return say(ISSUE_WORDS.serverError, 500)
+      if (!issue || !issue.started_at) return say(ISSUE_WORDS.badRequest, 400)
+      const mail = mailDoor('newsletter')
+      const result = await readReturns({ supabase, list: ((page: { limit: number; after?: string }) => mail.emails.list(page)) as MailList, since: new Date(issue.started_at), issue })
+      return result.kind === 'read' ? NextResponse.json({ ok: true, words: cameWords(result) }) : say(CAME_WORDS[result.kind], result.kind === 'key' ? 409 : result.kind === 'failed' ? 502 : 500)
     }
 
     // nl3: the team ends a send that has begun. No further e-mail of it goes out.

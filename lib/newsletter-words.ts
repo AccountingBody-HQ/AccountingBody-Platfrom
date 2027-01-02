@@ -23,3 +23,16 @@ export const SITE_NAMES = { ab: 'AccountingBody', et: 'EthioTax' } as const
 export const STATE_WORDS = { draft: 'Draft', tested: 'Tested, not sent', sending: 'Being sent', sent: 'Sent' } as const
 /** NL4: a send that the team stopped is not called sent. */
 export const stateWords = (issue: { state: keyof typeof STATE_WORDS; stopped_at?: string | null }): string => (issue.state === 'sent' && issue.stopped_at ? 'Stopped' : STATE_WORDS[issue.state])
+
+/** PV1: what came of an issue, in words. Numbers of the mail service; of opening and reading nothing is asked. */
+export const cameWords = (r: { came: { delivered: number; bounced: number; complained: number; waiting: number; failed: number }; off: { bounced: number; complained: number }; whole: boolean }): string => {
+  const { delivered, bounced, complained, waiting, failed } = r.came, n = (k: number) => k.toLocaleString('en-GB'), gone = r.off.bounced + r.off.complained
+  if (delivered + bounced + complained + waiting + failed === 0) return 'The mail service names no e-mail of this issue (it keeps its record for a limited time).'
+  const parts = [`${n(delivered)} delivered`, ...(bounced ? [`${n(bounced)} could not be delivered`] : []), ...(complained ? [`${n(complained)} marked it as spam`] : []), ...(failed ? [`${n(failed)} not sent by the mail service`] : []), ...(waiting ? [`${n(waiting)} still on the way`] : [])]
+  return `${parts.join(' · ')}.${gone ? ` ${n(gone)} ${gone === 1 ? 'address was' : 'addresses were'} taken off the list just now.` : ''}${r.whole ? '' : ' Only the newest thousand e-mails were looked at.'}`
+}
+export const CAME_WORDS = {
+  key: 'Our key of the mail service may only send, so it cannot be asked what came of an e-mail. The numbers stand on the mail service’s own pages.',
+  failed: 'The mail service gave no answer just now. Nothing was changed. Try again in a minute.',
+  database: 'The mail service answered, but the list could not be changed just now. Try again in a minute: nothing is done twice.',
+} as const
