@@ -330,8 +330,17 @@ export const OTHER_TRADE = new RegExp('\\b(?:' + [
 export const OTHER_TRADE_OUTRIGHT = new RegExp('\\b(?:' + [
   'sales (?:manager|executive|representative|rep|advis[eo]r|director|lead|consultant|specialist|associate|agent|development)', '(?:head|director|vp) of sales', 'telesales', 'account executive', 'business development', '(?:head|director|vp) of marketing', 'digital marketing', 'marketing (?:manager|executive|director|officer|assistant|specialist|lead|coordinator|analyst)', 'product (?:manager|owner|designer|marketing)',
   'software (?:account|sales|test\\w*|architect|support|implementation)', 'engineer', 'developer', 'devops', 'programmer', 'architect', 'data scientist', 'machine learning', 'scrum',
-  'recruiter', 'recruitment (?:consultant|manager|partner|coordinator|resourcer|specialist|advis[eo]r|lead)', 'talent acquisition', 'solicitor', 'lawyer', 'paralegal', 'attorney', 'legal counsel',
-  'food safety', 'quality (?:assurance|control|management)', 'trade compliance', 'environmental', 'health and safety', 'clinical', 'nurse', 'teacher', 'driver',
+  'recruiter', 'recruitment (?:consultant|manager|partner|coordinator|resourcer|specialist|advis[eo]r|lead)', 'talent acquisition', 'solicitor', 'lawyer', 'paralegal', 'attorney', 'legal counsel', 'nurse', 'teacher', 'driver',
+  // FN1: auditors and compliance officers of other things than money
+  '(?:night|food(?: safety)?|safety|environmental|clinical|energy|quality(?: assurance| control| management)?|iso) audit(?:or|ors|ing)?', 'quality (?:assurance|control|management)', 'food safety',
+  '(?:trade|fleet|building|fire|gas|electrical|housing|vehicle|transport|technical|environmental|site|health and safety) compliance',
+].join('|') + ')\\b', 'i')
+
+// FN1: our own role, as the first words of a title. "Management Accountant - Property Developer" names the employer's trade after
+// the role; "Recruitment Consultant - Accountancy & Finance" names another trade's role first.
+export const OUR_ROLE = new RegExp('\\b(?:' + [
+  'accountants?', 'book ?keepers?', 'auditors?', 'financial controller', 'credit controller', 'treasurer', 'actuar(?:y|ies)',
+  '(?:finance|financial|accounts?|accounting|accountancy|tax|vat|audit|payroll|treasury|credit|ledger|fp and a)\\b(?: \\S+){0,2} (?:manager|director|officer|assistant|analyst|clerk|administrator|business partner|partner|lead|specialist|supervisor|advis[eo]r|trainee|associate|controller)',
 ].join('|') + ')\\b', 'i')
 
 // Curated subset for API provider query terms — roles and qualifications only.

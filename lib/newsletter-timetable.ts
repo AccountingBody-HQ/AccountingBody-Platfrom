@@ -22,7 +22,7 @@ export const IN_A_WINDOW_MS = 10 * 60 * 1000
 export const RUN_MS = 180 * 1000
 /** More refused addresses than this in one run are no longer "an address": the send waits for a person. */
 export const STEPS_MOST = 3
-/** An issue whose time passed longer ago than this (the site was down) does not begin late by itself. */
+/** An issue whose time passed longer ago than this does not begin late by itself: the site was down, and its words may be old. FN1: counted from the last run that looked at it, so that one which waits for room, or for another send, keeps its time. */
 export const TOO_LATE_MS = 6 * 60 * 60 * 1000
 
 export type TimetableResult = { kind: 'done'; begun: number; moved: number; ended: number; sent: number; asks: number; late: number } | { kind: 'server-error' }
@@ -39,11 +39,22 @@ export async function runNewsletterTimetable({ supabase, resend, clock = () => n
   }
   const begunNow = new Set<string>()
   for (const issue of (due.data ?? []) as unknown as IssueRow[]) {
-    const late = clock().getTime() - Date.parse(issue.begin_at ?? '') > TOO_LATE_MS
-    const begun = late ? null : await startIssue({ supabase, id: issue.id, seen: issue.body_hash, now: clock() })
+    const late = clock().getTime() - Math.max(Date.parse(issue.begin_at ?? ''), issue.moved_at ? Date.parse(issue.moved_at) : 0) > TOO_LATE_MS
+    const begun = late ? null : await startIssue({ supabase, id: issue.id, seen: issue.body_hash, now: clock(), due: true })
     if (begun?.kind === 'server-error') return { kind: 'server-error' }
     if (begun?.kind === 'started') { tally.begun++; begunNow.add(issue.id); continue }
-    if (begun?.kind === 'no-room' || begun?.kind === 'another-running') continue   // asked again at the next run
+    if (begun?.kind === 'no-room' || begun?.kind === 'another-running') {
+      // Asked again at the next run; this one leaves its mark, so that waiting is not taken for lateness.
+      const { error } = await supabase.from('newsletter_sends').update({ moved_at: clock().toISOString() }).eq('id', issue.id).eq('state', 'tested').select('id')
+      if (error) reportServerError('newsletter wait not marked', error, { area: 'cron' })
+      continue
+    }
+    if (begun?.kind === 'not-tested') {
+      // Its time was taken back, its words were changed or another run began it, all in this very moment: nothing is wrong then.
+      const now = await readIssue(supabase, issue.id)
+      if (now === 'error') return { kind: 'server-error' }
+      if (!now || now.state !== 'tested' || !now.begin_at || Date.parse(now.begin_at) > clock().getTime()) continue
+    }
     // Too late, nobody to write to, or words that no longer fit their test: the time is taken off, and the issue stands as tested.
     tally.late++
     reportServerError('newsletter did not begin at its time', new Error('see the newsletter screen'), { area: 'cron', code: late ? 'late' : begun?.kind })
@@ -63,7 +74,7 @@ export async function runNewsletterTimetable({ supabase, resend, clock = () => n
     return { kind: 'server-error' }
   }
   for (const first of (open.data ?? []) as unknown as IssueRow[]) {
-    // A send with no such time was begun before this timetable was there: it was left by a person, and a person takes it up.
+    // A send with no such time waits for a person: it was left before this timetable was there, or too many addresses were refused (FN1).
     if (!first.moved_at) { tally.asks++; continue }
     if (!begunNow.has(first.id) && clock().getTime() - Date.parse(first.moved_at) < IN_A_WINDOW_MS) continue
     let issue: IssueRow | null | 'error' = first, steps = 0, skip: string | null = null
@@ -81,6 +92,11 @@ export async function runNewsletterTimetable({ supabase, resend, clock = () => n
         else {
           // `refused` too often and `unsure` wait for a person; `link` is reported where it happens; the others pass by themselves.
           if (step.why === 'unsure' || step.why === 'refused') tally.asks++
+          if (step.why === 'refused') {
+            // FN1: written down, not only known to this run: the next one would step over three more. A person's "Go on" gives it a time again.
+            const { error } = await supabase.from('newsletter_sends').update({ moved_at: null }).eq('id', issue.id).eq('state', 'sending').select('id')
+            if (error) { reportServerError('newsletter wait not marked', error, { area: 'cron' }); return { kind: 'server-error' } }
+          }
           if (step.why === 'refused' || step.why === 'key') reportServerError('newsletter send waits for a person', new Error('see the newsletter screen'), { area: 'cron', code: step.why })
           break
         }

@@ -24,7 +24,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
     readAdminList<IssueRow>(() => supabase.from('newsletter_sends').select(ISSUE_COLUMNS, { count: 'exact' }).order('created_at', { ascending: false }), 200),
     countConfirmed(supabase, 'ab'), countConfirmed(supabase, 'et'), countUnproven(supabase, 'ab'), countUnproven(supabase, 'et'), dayLoad(supabase, new Date()), countPressed(supabase, 'ab'), countPressed(supabase, 'et'), countOnStatement(supabase, 'ab'), countOnStatement(supabase, 'et'),
   ])
-  const issues = list.rows
+  const issues = list.rows, now = Date.now()
   // NL6: a send can wait for days, and each site can have one: every send under way is shown, the one named in the address
   // first (else the first of them); `write` or an opened draft asks for the form, and the sends are then named above it.
   const under = issues.filter(issue => issue.state === 'sending')
@@ -32,7 +32,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
   const kept = isIssueId(draft) ? issues.find(issue => issue.id === draft && (issue.state === 'draft' || issue.state === 'tested')) : undefined
   const opened: Opened | null = kept ? { id: kept.id, platform: kept.platform, subject: kept.subject, text: kept.body, tested: kept.state === 'tested', hash: kept.body_hash, topics: keptTopics(kept.topics), begin: kept.begin_at ?? null } : null
   const open = write === '1' || kept ? undefined : under.find(issue => isIssueId(send) && issue.id === send) ?? under[0]
-  const running: Running | null = open ? { id: open.id, platform: open.platform, subject: open.subject, total: open.total, sent: open.sent, failed: open.failed } : null
+  const running: Running | null = open ? { id: open.id, platform: open.platform, subject: open.subject, total: open.total, sent: open.sent, failed: open.failed, asks: !open.moved_at } : null
   const waiting: Waiting[] = under.filter(issue => issue.id !== open?.id).map(issue => ({ id: issue.id, platform: issue.platform, subject: issue.subject, total: issue.total, sent: issue.sent }))
 
   return (
@@ -66,7 +66,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
                   <td className="px-4 py-3 whitespace-nowrap" style={{ color: '#8a98b3' }}>{londonDate(issue.finished_at ?? issue.started_at ?? issue.created_at, true)}</td>
                   <td className="px-4 py-3 text-white whitespace-nowrap">{SITE_NAMES[issue.platform]}</td>
                   <td className="px-4 py-3 text-white break-words">{issue.subject}{keptTopics(issue.topics) && <span className="block text-xs" style={{ color: '#8a98b3' }}>{topicsSaid(keptTopics(issue.topics))}</span>}</td>
-                  <td className="px-4 py-3 text-white whitespace-nowrap">{stateWords(issue)}{issue.begin_at && <span className="block text-xs" style={{ color: '#8a98b3' }}>begins {londonTime(issue.begin_at)}</span>}{(issue.state === 'draft' || issue.state === 'tested') && <> · <a href={`?draft=${issue.id}`} className="underline" style={{ color: '#e8b030' }}>Open<span className="sr-only"> the draft {issue.subject}</span></a></>}{issue.state === 'sending' && <> · <a href={`?send=${issue.id}`} className="underline" style={{ color: '#e8b030' }}>Open<span className="sr-only"> the send {issue.subject}</span></a></>}</td>
+                  <td className="px-4 py-3 text-white whitespace-nowrap">{stateWords(issue)}{issue.begin_at && <span className="block text-xs" style={{ color: '#8a98b3' }}>{Date.parse(issue.begin_at) > now ? `begins ${londonTime(issue.begin_at)}` : `due since ${londonTime(issue.begin_at)}; it begins as soon as there is room`}</span>}{(issue.state === 'draft' || issue.state === 'tested') && <> · <a href={`?draft=${issue.id}`} className="underline" style={{ color: '#e8b030' }}>Open<span className="sr-only"> the draft {issue.subject}</span></a></>}{issue.state === 'sending' && <> · <a href={`?send=${issue.id}`} className="underline" style={{ color: '#e8b030' }}>Open<span className="sr-only"> the send {issue.subject}</span></a></>}</td>
                   <td className="px-4 py-3 text-white whitespace-nowrap">{issue.state === 'sending' || issue.state === 'sent' ? `${issue.sent.toLocaleString('en-GB')} of ${issue.total.toLocaleString('en-GB')}${issue.failed ? `, ${issue.failed} stepped over` : ''}` : '—'}{issue.started_at && <IssueCame id={issue.id} subject={issue.subject} />}</td>
                 </tr>
               ))}

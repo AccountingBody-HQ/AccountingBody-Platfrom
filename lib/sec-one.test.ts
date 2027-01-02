@@ -156,6 +156,7 @@ describe('G2 e-mail sources', () => {
       'sendJobConfirmationEmail: job.employer_email -> none',
       'sendAdminJobNotificationEmail: adminEmail() -> admin link',
       'sendJobApprovalEmail: job.employer_email -> none',
+      'sendPaymentQuestionEmail: adminEmail() -> none',
       'sendJobRejectionEmail: job.employer_email -> none',
       'sendJobExpiryWarningEmail: job.employer_email -> none',
       'sendJobExpiredEmail: job.employer_email -> none',

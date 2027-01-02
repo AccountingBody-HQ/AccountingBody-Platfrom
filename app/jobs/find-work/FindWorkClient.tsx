@@ -495,7 +495,7 @@ export default function FindWorkClient({ isEthioTax: isEthioTaxProp, link = null
                           Tell us about your experience, specialisms, and what makes you a strong candidate. Minimum 50 words. This is what our team reads when matching you to roles.
                         </p>
                         {fieldErrors.biography && <p id={ids.errId('biography')} className="text-xs font-semibold" style={{ color: '#88671c' }}>Please write at least 50 words about your professional background.</p>}
-                        <textarea aria-labelledby={ids.id('biography')} aria-required="true" {...fe('biography')} rows={8} value={form.biography}
+                        <textarea translate="no" aria-labelledby={ids.id('biography')} aria-required="true" {...fe('biography')} rows={8} value={form.biography}
                           onChange={e => { setForm({...form, biography: e.target.value}); if (e.target.value.trim().split(/\s+/).length >= 50) setFieldErrors(p => ({...p, biography: false})) }}
                           className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent"
                           placeholder="e.g. I am an ACCA-qualified accountant with 8 years of experience in financial reporting and tax compliance, having worked with clients across the UK and Ethiopia. I specialise in..." />

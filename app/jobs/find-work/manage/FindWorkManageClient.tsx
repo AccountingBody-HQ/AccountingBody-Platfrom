@@ -152,7 +152,7 @@ export default function FindWorkManageClient({ isEthioTax: isEthioTaxProp }: { i
             Update your profile
           </h1>
           {referenceNumber && (
-            <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginTop: 8 }}>Reference: {referenceNumber}</p>
+            <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginTop: 8 }}>Reference: <span translate="no">{referenceNumber}</span></p>
           )}
         </div>
       </div>
@@ -238,7 +238,7 @@ export default function FindWorkManageClient({ isEthioTax: isEthioTaxProp }: { i
 
             <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-8">
               <h2 id={ids.id('biography')} className="font-display text-xl mb-6" style={{ color: brand }}>Professional Biography</h2>
-              <textarea aria-labelledby={ids.id('biography')} value={form.biography} onChange={e => setForm({...form, biography: e.target.value})}
+              <textarea translate="no" aria-labelledby={ids.id('biography')} value={form.biography} onChange={e => setForm({...form, biography: e.target.value})}
                 rows={8} className="w-full border rounded-lg px-4 py-3 text-sm resize-none"
                 placeholder="Update your professional biography..." style={{ borderColor: '#e2e8f0' }} />
             </div>

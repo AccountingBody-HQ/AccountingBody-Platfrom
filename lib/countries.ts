@@ -1042,7 +1042,7 @@ const NEW_ZEALAND: Country = {
     {
       label: 'Regulator',
       summary: 'Financial Markets Authority (FMA)',
-      text: 'The Financial Markets Authority (FMA) oversees auditors and the bodies that license them, under the Auditor Regulation Act 2011. The profession itself is regulated by its professional bodies.',
+      text: 'The Financial Markets Authority (FMA) oversees auditors and the bodies that license them, under the Auditor Regulation Act 2011. Other accountants join a professional body of their own free will, and the body regulates its members.',
       sources: [FMA_BODIES, IFAC_NZ],
     },
     {

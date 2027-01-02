@@ -6,11 +6,13 @@
 
 'use client'
 
+import { usePathname } from 'next/navigation'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import Link from '@/components/QuietLink'
 import {
   CONSENT_KEY,
   applyConsent,
+  denyGoogle,
   guardPersonalSteps,
   clearGoogleCookies,
   consentReady,
@@ -32,6 +34,8 @@ export default function CookieConsent({ gtmId, adsenseId, isEthioTax }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLParagraphElement>(null)
   const returnTo = useRef<HTMLElement | null>(null)
+  const typed = useRef(false), cleanDue = useRef(false)
+  const pathname = usePathname()
   const brand = isEthioTax ? 'EthioTax' : 'Accounting Body'
 
   useEffect(() => {
@@ -50,8 +54,12 @@ export default function CookieConsent({ gtmId, adsenseId, isEthioTax }: Props) {
       setMode((m) => (m === 'first' ? null : m))
       if (now !== 'declined') return
       clearGoogleCookies()
-      if (thirdPartyLoaded()) window.location.reload()
+      if (!thirdPartyLoaded()) return
+      // FN1: a form that somebody is filling in here is not thrown away: Google's code is told to stop, and the page starts clean at the next step.
+      if (typed.current) { cleanDue.current = true; denyGoogle() } else window.location.reload()
     }
+    const onInput = () => { typed.current = true }
+    document.addEventListener('input', onInput, true)
     const onStorage = (e: StorageEvent) => { if (e.key === CONSENT_KEY) elsewhere() }
     const onShow = (e: PageTransitionEvent) => { if (e.persisted) elsewhere() }
     window.addEventListener('storage', onStorage)
@@ -63,8 +71,14 @@ export default function CookieConsent({ gtmId, adsenseId, isEthioTax }: Props) {
       setCurrent(readConsent())
       setMode('settings')
     })
-    return () => { leave(); unguard(); window.removeEventListener('storage', onStorage); window.removeEventListener('pageshow', onShow) }
+    return () => { leave(); unguard(); document.removeEventListener('input', onInput, true); window.removeEventListener('storage', onStorage); window.removeEventListener('pageshow', onShow) }
   }, [gtmId, adsenseId])
+
+  // FN1: on another page nothing typed is lost any more.
+  useEffect(() => {
+    typed.current = false
+    if (cleanDue.current) window.location.reload()
+  }, [pathname])
 
   // While the banner shows, keep its height free at the bottom of the page (app/globals.css).
   useEffect(() => {

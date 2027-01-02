@@ -1,8 +1,8 @@
 import { timingSafeEqual } from 'node:crypto'
 import { ERASED_EMAIL } from '@/lib/erased-person'
 import { NextRequest, NextResponse } from 'next/server'
-import { getWaitingJobOfOrder, isOrderOf, markJobPaid, refundJob } from '@/lib/jobs'
-import { sendJobConfirmationEmail, sendAdminJobNotificationEmail } from '@/lib/jobEmails'
+import { getWaitingJobOfOrder, isOrderOf, markJobPaid, refundJob, waitsForPayment } from '@/lib/jobs'
+import { sendJobConfirmationEmail, sendAdminJobNotificationEmail, sendPaymentQuestionEmail } from '@/lib/jobEmails'
 import { mailDoor } from '@/lib/mail-door'
 import { reportServerError } from '@/lib/report-error'
 import { brandName, isEthioTaxJobPlatform } from '@/lib/brand'
@@ -75,10 +75,12 @@ async function mailed(what: string, send: () => Promise<boolean>): Promise<boole
   }
 }
 
-/** Money that fits no listing: a person looks. The report names the order and the listing's first signs, and nobody. */
-function tellAPerson(label: string, orderId: string, jobId: string): void {
+/** Money that fits no listing: a person looks. The report names the order and the listing's first signs, and nobody. FN1: the reports are
+ * held to one a label in ten minutes, so a letter to the team names each order; one that did not go has the message sent again. */
+async function tellAPerson(label: string, what: string, orderId: string, jobId: string): Promise<boolean> {
   const orderAndListing = `${orderId}.${jobId.slice(0, 8)}`
   reportServerError(label, new Error(label), { area: 'public', code: orderAndListing })
+  return mailed('team payment question', () => sendPaymentQuestionEmail(what, orderId, jobId, `money/${label.replace(/\s+/g, '-')}/${orderId}`))
 }
 
 export async function POST(req: NextRequest) {
@@ -102,20 +104,20 @@ export async function POST(req: NextRequest) {
   if (eventName !== 'order_created' && eventName !== 'order_refunded') return received()
 
   let unread = true   // signed, and still not readable: it would be the same the next time
+  let order = ''
   try {
     const payload: unknown = JSON.parse(rawBody)
     unread = false
     const data = isRecord(payload) ? payload.data : null
     const attributes = isRecord(data) ? data.attributes : null
     if (!isRecord(data) || !isRecord(attributes)) return received()
-    const orderId = String(data.id)
+    const orderId = order = String(data.id)
     const { jobId, manageToken } = extractCustomData(payload)
 
     if (eventName === 'order_created') {
       if (attributes.status !== 'paid') return received()
       if (!jobId) {
-        tellAPerson('payment that names no listing', orderId, '')
-        return received()
+        return (await tellAPerson('payment that names no listing', 'An order was paid and its message names no listing.', orderId, '')) ? received() : again()
       }
       const amount = typeof attributes.total === 'number' ? attributes.total : 0
       // The order's number stands in both columns that name a payment.
@@ -124,8 +126,8 @@ export async function POST(req: NextRequest) {
       if (!job) {
         // Decided since, and paid by this order: nothing is left to do. Anything else is money for a listing that does not
         // wait for it: nothing is changed by itself (E1G).
-        if (!(await isOrderOf(jobId, orderId))) tellAPerson('payment for a listing that waits for none', orderId, jobId)
-        return received()
+        if (await isOrderOf(jobId, orderId)) return received()
+        return (await tellAPerson('payment for a listing that waits for none', 'An order was paid for a listing that waits for no payment: it was decided, or paid by another order.', orderId, jobId)) ? received() : again()
       }
       if (!first && !stillHeld(attributes.created_at)) return received()
       const told = [
@@ -137,18 +139,20 @@ export async function POST(req: NextRequest) {
 
     // order_refunded
     if (!jobId) {
-      tellAPerson('refund that names no listing', orderId, '')
-      return received()
+      return (await tellAPerson('refund that names no listing', 'An order was refunded and its message names no listing.', orderId, '')) ? received() : again()
     }
     if (attributes.status === 'partial_refund') {
       // A part of the money went back: whether the listing stays is a person's decision.
-      tellAPerson('part of a payment refunded', orderId, jobId)
-      return received()
+      return (await tellAPerson('part of a payment refunded', 'A part of this order was refunded. The listing stays as it is: whether it goes is for you to say.', orderId, jobId)) ? received() : again()
     }
     const refund = await refundJob(jobId, orderId)
     if (!refund) {
-      tellAPerson('refund for a listing that does not carry its order', orderId, jobId)
-      return received()
+      // FN1: a refund may overtake the message of its own payment. It is asked for again until the payment is in, and then closes the listing.
+      if (await waitsForPayment(jobId)) {
+        await tellAPerson('refund before its payment', 'An order was refunded before the message of its payment had come. It is asked for again by itself; if this listing stands as paid tomorrow, close it.', orderId, jobId)
+        return again()
+      }
+      return (await tellAPerson('refund for a listing that does not carry its order', 'An order was refunded, and the listing it names was paid by another order or by none.', orderId, jobId)) ? received() : again()
     }
     const { job } = refund
     if (job.employer_email === ERASED_EMAIL || (refund.kind === 'again' && !stillHeld(attributes.refunded_at))) return received()
@@ -162,7 +166,7 @@ export async function POST(req: NextRequest) {
   } catch (err: unknown) {
     // Otherwise the database did not answer: nothing, or not everything, was done. The message is wanted again.
     console.error('jobs/employer/webhook processing error:', errorCode(err))
-    reportServerError('payment notice failed', err, { area: 'public' })
+    reportServerError('payment notice failed', err, { area: 'public', ...(order ? { code: order } : {}) })
     return unread ? received() : again()
   }
 }

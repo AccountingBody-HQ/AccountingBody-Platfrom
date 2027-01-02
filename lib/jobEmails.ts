@@ -153,6 +153,26 @@ export async function sendJobApprovalEmail(job: Job, manageToken: string, once?:
   }, once ? { idempotencyKey: once } : undefined)
 }
 
+// ── Team: money that a person has to look at (FN1) ──────────────────────────────
+
+/** A payment or a refund that fits no listing by itself. The reports are limited by label and by hour; money is not: each order gets its letter. */
+export async function sendPaymentQuestionEmail(what: string, orderId: string, jobId: string, once: string): Promise<boolean> {
+  const html = wrapEmail(
+    brandFor(['ab']),
+    'Payments',
+    'A payment needs a look.',
+    `<p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 16px;">${escapeHtml(what)}</p>
+     <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 16px;">Order: ${escapeHtml(orderId)}<br>Listing: ${escapeHtml(jobId || 'none is named')}</p>
+     <p style="color:#475569;font-size:15px;line-height:1.7;margin:0;">Nothing was changed by itself. Open the order at the payment service, compare it with the listing, and refund the order named here if the money is not ours.</p>`
+  )
+  return checkEmailSend(await getResend().emails.send({
+    from: 'Accounting Body <noreply@accountingbody.com>',
+    to: adminEmail(),
+    subject: `A payment needs a look: order ${withoutLineBreaks(orderId)}`,
+    html,
+  }, { idempotencyKey: once }), 'team payment question', true)
+}
+
 // ── Employer: listing rejected ──────────────────────────────────────────────────
 
 export async function sendJobRejectionEmail(job: Job, once?: string): Promise<CreateEmailResponse> {

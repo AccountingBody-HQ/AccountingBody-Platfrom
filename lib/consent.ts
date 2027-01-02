@@ -139,6 +139,19 @@ export function guardPersonalSteps(reload: () => void = () => window.location.re
   return () => window.removeEventListener('popstate', onStep, true)
 }
 
+/** FN1: tells Google's code that stands in this page to keep nothing more (its own consent signal), for the moments until the page can be loaded anew. */
+export function denyGoogle(): void {
+  if (typeof window === 'undefined') return
+  const w = window as ConsentWindow
+  w.dataLayer = w.dataLayer || []
+  // Google reads this signal only from an arguments object, as its own snippet sends it.
+  const signal = function () {
+    // eslint-disable-next-line prefer-rest-params
+    w.dataLayer!.push(arguments)
+  } as (...words: unknown[]) => void
+  signal('consent', 'update', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' })
+}
+
 /** True when Google code was loaded into this page (it cannot be unloaded without a reload). */
 export function thirdPartyLoaded(): boolean {
   if (typeof window === 'undefined') return false
