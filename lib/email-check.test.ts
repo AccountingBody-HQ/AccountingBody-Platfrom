@@ -43,6 +43,13 @@ describe('checkEmailSend', () => {
     expect(logged).toEqual([['email: send failed (test) rate_limit_exceeded']])
   })
 
+  it('a key that was used before with other words means the first one went; one still on its way does not', () => {
+    expect(checkEmailSend({ data: null, error: { name: 'invalid_idempotent_request', statusCode: 409 } }, 'employer listing received', true)).toBe(true)
+    expect(logged).toEqual([])
+    expect(checkEmailSend({ data: null, error: { name: 'invalid_idempotent_request', statusCode: 409 } }, 'employer listing received')).toBe(false)
+    expect(checkEmailSend({ data: null, error: { name: 'concurrent_idempotent_requests', statusCode: 409 } }, 'employer listing received', true)).toBe(false)
+  })
+
   it('reports a missing or empty result as not sent', () => {
     expect(checkEmailSend(undefined, 'test')).toBe(false)
     expect(checkEmailSend(null, 'test')).toBe(false)

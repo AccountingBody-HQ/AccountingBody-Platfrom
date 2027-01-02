@@ -1,20 +1,17 @@
+import { timingSafeEqual } from 'node:crypto'
 import { ERASED_EMAIL } from '@/lib/erased-person'
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSupabase } from '@/lib/supabase-server'
-import { markJobPaid } from '@/lib/jobs'
+import { getWaitingJobOfOrder, isOrderOf, markJobPaid, refundJob } from '@/lib/jobs'
 import { sendJobConfirmationEmail, sendAdminJobNotificationEmail } from '@/lib/jobEmails'
 import { mailDoor } from '@/lib/mail-door'
 import { reportServerError } from '@/lib/report-error'
 import { brandName, isEthioTaxJobPlatform } from '@/lib/brand'
+import { checkEmailSend } from '@/lib/email-check'
 import { errorCode } from '@/lib/recycle-bin'
 import { escapeHtml } from '@/lib/html-escape'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
-
-function getSupabase() {
-  return getServerSupabase('publicWrite')
-}
 
 function getResend() {
   return mailDoor('waited')
@@ -38,7 +35,8 @@ async function verifyLemonSqueezySignature(rawBody: string, signature: string, s
   const computedSignature = Array.from(new Uint8Array(signatureBuffer))
     .map(b => b.toString(16).padStart(2, '0'))
     .join('')
-  return computedSignature === signature
+  const ours = Buffer.from(computedSignature), theirs = Buffer.from(signature)
+  return ours.length === theirs.length && timingSafeEqual(ours, theirs)
 }
 
 function extractCustomData(payload: unknown): { jobId: string | null; manageToken: string | null } {
@@ -55,11 +53,34 @@ function extractCustomData(payload: unknown): { jobId: string | null; manageToke
   }
 }
 
-// CRITICAL: this route must always return 200 once the signature has been
-// verified, even if downstream processing (email, DB update) fails —
-// returning a non-2xx tells Lemon Squeezy to retry the whole event, which
-// would re-run side effects (e.g. duplicate emails) rather than fix
-// anything. Only a signature-verification failure returns non-200.
+// What the answer means to the payment service (PW1). 200: the message was worked through, or there is nothing we could do
+// with it; it is not sent again. 500: our database or the mail service did not answer, so the message is wanted again (the
+// service tries a few times within minutes). Sending it again is safe:
+// - a listing is marked paid once, and a refund closes it once (the writes ask for the state they change);
+// - each e-mail goes out under a key made of the order, and the mail service sends one key once in 24 hours. A message that
+//   comes later than that writes to nobody again.
+const received = () => NextResponse.json({ received: true })
+const again = () => NextResponse.json({ error: 'Please send this again' }, { status: 500 })
+
+/** How long after the order a repeated message may still write its e-mails: well inside the 24 hours of the mail service's keys. */
+const KEYS_HOLD_MS = 20 * 60 * 60 * 1000
+const stillHeld = (at: unknown): boolean => typeof at === 'string' && Math.abs(Date.now() - Date.parse(at)) < KEYS_HOLD_MS
+
+/** Runs one e-mail; false when it did not go. An e-mail that cannot be made or sent never undoes what was paid. */
+async function mailed(what: string, send: () => Promise<boolean>): Promise<boolean> {
+  try { return await send() } catch (err: unknown) {
+    console.error(`jobs/employer/webhook: ${what} failed:`, errorCode(err))
+    reportServerError('payment email failed', err, { area: 'public', code: errorCode(err) })
+    return false
+  }
+}
+
+/** Money that fits no listing: a person looks. The report names the order and the listing's first signs, and nobody. */
+function tellAPerson(label: string, orderId: string, jobId: string): void {
+  const orderAndListing = `${orderId}.${jobId.slice(0, 8)}`
+  reportServerError(label, new Error(label), { area: 'public', code: orderAndListing })
+}
+
 export async function POST(req: NextRequest) {
   const signature = req.headers.get('X-Signature')
   const webhookSecret = process.env.LEMONSQUEEZY_WEBHOOK_SECRET
@@ -78,100 +99,70 @@ export async function POST(req: NextRequest) {
   }
 
   const eventName = req.headers.get('X-Event-Name')
+  if (eventName !== 'order_created' && eventName !== 'order_refunded') return received()
 
+  let unread = true   // signed, and still not readable: it would be the same the next time
   try {
+    const payload: unknown = JSON.parse(rawBody)
+    unread = false
+    const data = isRecord(payload) ? payload.data : null
+    const attributes = isRecord(data) ? data.attributes : null
+    if (!isRecord(data) || !isRecord(attributes)) return received()
+    const orderId = String(data.id)
+    const { jobId, manageToken } = extractCustomData(payload)
+
     if (eventName === 'order_created') {
-      const payload: unknown = JSON.parse(rawBody)
-      if (!isRecord(payload)) return NextResponse.json({ received: true })
-
-      const data = payload.data
-      if (!isRecord(data)) return NextResponse.json({ received: true })
-
-      const attributes = data.attributes
-      if (!isRecord(attributes) || attributes.status !== 'paid') {
-        return NextResponse.json({ received: true })
-      }
-
-      const { jobId, manageToken } = extractCustomData(payload)
+      if (attributes.status !== 'paid') return received()
       if (!jobId) {
-        console.error('jobs/employer/webhook: order_created with no job_id in meta.custom_data', data.id)
-        return NextResponse.json({ received: true })
+        tellAPerson('payment that names no listing', orderId, '')
+        return received()
       }
-
-      const orderId = String(data.id)
       const amount = typeof attributes.total === 'number' ? attributes.total : 0
-
-      const job = await markJobPaid(jobId, '', orderId, amount)
+      // The order's number stands in both columns that name a payment.
+      const first = await markJobPaid(jobId, orderId, orderId, amount)
+      const job = first ?? await getWaitingJobOfOrder(jobId, orderId)
       if (!job) {
-        // The same message a second time: everything was done at the first. Anything else is money for a listing that does
-        // not wait for it: a person must look, and nothing is changed by itself (E1G).
-        const { data: stands } = await getSupabase().from('jobs').select('stripe_payment_intent_id').eq('id', jobId).maybeSingle()
-        if (stands?.stripe_payment_intent_id !== orderId) reportServerError('payment for a listing that waits for none', new Error('payment for a listing that waits for none'), { area: 'public' })
-        return NextResponse.json({ received: true })
+        // Decided since, and paid by this order: nothing is left to do. Anything else is money for a listing that does not
+        // wait for it: nothing is changed by itself (E1G).
+        if (!(await isOrderOf(jobId, orderId))) tellAPerson('payment for a listing that waits for none', orderId, jobId)
+        return received()
       }
-
-      // markJobPaid writes the order id into stripe_payment_intent_id (its
-      // second reference column); stripe_session_id is repurposed to also
-      // carry the LS order id so both provider-reference columns resolve
-      // to a traceable order for manual reconciliation.
-      try {
-        await getSupabase().from('jobs').update({ stripe_session_id: orderId }).eq('id', jobId)
-      } catch (traceErr: unknown) {
-        console.error('jobs/employer/webhook: failed to record order id on stripe_session_id (non-fatal):', errorCode(traceErr))
-      }
-
-      try {
-        await sendJobConfirmationEmail(job, manageToken ?? job.manage_token ?? '')
-      } catch (emailErr: unknown) {
-        console.error('jobs/employer/webhook: confirmation email failed (non-fatal):', errorCode(emailErr))
-      }
-      try {
-        await sendAdminJobNotificationEmail(job)
-      } catch (emailErr: unknown) {
-        console.error('jobs/employer/webhook: admin notification email failed (non-fatal):', errorCode(emailErr))
-      }
-
-      return NextResponse.json({ received: true })
+      if (!first && !stillHeld(attributes.created_at)) return received()
+      const told = [
+        await mailed('confirmation email', () => sendJobConfirmationEmail(job, manageToken ?? job.manage_token ?? '', `paid/${orderId}/employer`)),
+        await mailed('admin notification email', () => sendAdminJobNotificationEmail(job, `paid/${orderId}/team`)),
+      ]
+      return told.every(Boolean) ? received() : again()
     }
 
-    if (eventName === 'order_refunded') {
-      const payload: unknown = JSON.parse(rawBody)
-      const { jobId } = extractCustomData(payload)
-
-      if (jobId) {
-        const supabase = getSupabase()
-        const { data: job, error } = await supabase
-          .from('jobs')
-          .update({ payment_status: 'refunded', status: 'closed', closed_at: new Date().toISOString() })
-          .eq('id', jobId)
-          .select('employer_email, employer_name, title, company_name, platform')
-          .single()
-
-        if (error) {
-          console.error('jobs/employer/webhook: order_refunded update failed:', errorCode(error))
-        } else if (job && job.employer_email !== ERASED_EMAIL) {
-          try {
-            await getResend().emails.send({
-              from: `${brandName(isEthioTaxJobPlatform(job.platform))} <noreply@accountingbody.com>`,
-              to: job.employer_email,
-              subject: 'Your job listing has been refunded',
-              html: `<p>Dear ${escapeHtml(job.employer_name.split(' ')[0])},</p><p>Your payment for the listing "${escapeHtml(job.title)}" at ${escapeHtml(job.company_name)} has been refunded, and the listing has been closed.</p><p>If you believe this is an error, please contact us.</p>`,
-            })
-          } catch (emailErr: unknown) {
-            console.error('jobs/employer/webhook: refund email failed (non-fatal):', errorCode(emailErr))
-          }
-        }
-      }
-
-      return NextResponse.json({ received: true })
+    // order_refunded
+    if (!jobId) {
+      tellAPerson('refund that names no listing', orderId, '')
+      return received()
     }
-
-    // All other events: acknowledge, ignore.
-    return NextResponse.json({ received: true })
+    if (attributes.status === 'partial_refund') {
+      // A part of the money went back: whether the listing stays is a person's decision.
+      tellAPerson('part of a payment refunded', orderId, jobId)
+      return received()
+    }
+    const refund = await refundJob(jobId, orderId)
+    if (!refund) {
+      tellAPerson('refund for a listing that does not carry its order', orderId, jobId)
+      return received()
+    }
+    const { job } = refund
+    if (job.employer_email === ERASED_EMAIL || (refund.kind === 'again' && !stillHeld(attributes.refunded_at))) return received()
+    const told = await mailed('refund email', async () => checkEmailSend(await getResend().emails.send({
+      from: `${brandName(isEthioTaxJobPlatform(job.platform))} <noreply@accountingbody.com>`,
+      to: job.employer_email,
+      subject: 'Your job listing has been refunded',
+      html: `<p>Dear ${escapeHtml(job.employer_name.split(' ')[0])},</p><p>Your payment for the listing "${escapeHtml(job.title)}" at ${escapeHtml(job.company_name)} has been refunded, and the listing has been closed.</p><p>If you believe this is an error, please contact us.</p>`,
+    }, { idempotencyKey: `refund/${orderId}/employer` }), 'employer refund', true))
+    return told ? received() : again()
   } catch (err: unknown) {
+    // Otherwise the database did not answer: nothing, or not everything, was done. The message is wanted again.
     console.error('jobs/employer/webhook processing error:', errorCode(err))
     reportServerError('payment notice failed', err, { area: 'public' })
-    // Always 200 here — see comment above the handler.
-    return NextResponse.json({ received: true })
+    return unread ? received() : again()
   }
 }

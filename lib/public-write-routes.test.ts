@@ -319,8 +319,9 @@ const scenarios: Scenario[] = [
     context: 'publicWrite',
     row: job,
     call: async () => webhook(webhookRequest('order_created', order())),
-    healthy: { status: 200, body: { received: true }, emails: 2, dbRequests: 2 },
-    never: { status: 200, body: { received: true }, emails: 0, dbRequests: 1 },
+    healthy: { status: 200, body: { received: true }, emails: 2, dbRequests: 1 },
+    // PW1: a database that does not answer: nothing was done, so the payment service is asked to send the message again.
+    never: { status: 500, body: { error: 'Please send this again' }, emails: 0, dbRequests: 1 },
   },
   {
     name: 'payment notification for a refund',
@@ -328,7 +329,7 @@ const scenarios: Scenario[] = [
     row: job,
     call: async () => webhook(webhookRequest('order_refunded', order('refunded'))),
     healthy: { status: 200, body: { received: true }, emails: 1, dbRequests: 1 },
-    never: { status: 200, body: { received: true }, emails: 0, dbRequests: 1 },
+    never: { status: 500, body: { error: 'Please send this again' }, emails: 0, dbRequests: 1 },
   },
   {
     name: 'hiring brief confirmation link',

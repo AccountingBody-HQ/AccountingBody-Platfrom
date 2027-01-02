@@ -6,7 +6,7 @@
 // fixed label (for example 'contact team notification') and decides what the
 // visitor sees from the answer.
 //
-// - Returns true only when there is no error and the provider returned data.
+// - Returns true when there is no error and the provider returned data, or when the same key was taken before (`keyed`).
 // - On failure logs exactly one fixed line, "email: send failed (<label>)",
 //   followed by the provider's short error name and status code when they
 //   look like codes. The recipient, subject, body and the provider's message
@@ -33,7 +33,8 @@ function shortCode(value: unknown): string | null {
   return null
 }
 
-export function checkEmailSend(result: EmailSendResultLike, label: string): boolean {
+/** `keyed`: this e-mail was asked for under a key of its own. Without one, the same answer of the service means nothing. */
+export function checkEmailSend(result: EmailSendResultLike, label: string, keyed = false): boolean {
   try {
     const error = result?.error
     if (result && (error === null || error === undefined) && result.data !== null && result.data !== undefined) {
@@ -41,6 +42,9 @@ export function checkEmailSend(result: EmailSendResultLike, label: string): bool
     }
     const name = error && typeof error === 'object' ? shortCode(error.name) : null
     const status = error && typeof error === 'object' ? shortCode(error.statusCode) : null
+    // PW1: an e-mail asked for under a key that was used before, with other words in it (a listing edited between two messages
+    // of the payment service): the mail service took the first one, so this person has been written to.
+    if (keyed && name === 'invalid_idempotent_request') return true
     const parts = [name, status].filter((part): part is string => part !== null)
     console.error(`email: send failed (${label})` + (parts.length > 0 ? ` ${parts.join(' ')}` : ''))
     reportServerError(`email: ${label}`, { name: name ?? 'Error', code: status ?? undefined, message: 'send failed' })

@@ -844,7 +844,7 @@ describe('job route reporting', () => {
     ['app/api/jobs/click/[id]/route.ts', 1],
     ['app/api/jobs/direct/route.ts', 1],
     ['app/api/jobs/employer/checkout/route.ts', 1],
-    ['app/api/jobs/employer/webhook/route.ts', 2],
+    ['app/api/jobs/employer/webhook/route.ts', 3], // PW1: a message not worked through, an e-mail that threw, and money that fits no listing
     ['app/api/jobs/manage/route.ts', 2],
     ['app/api/saved-jobs/route.ts', 3],
     ['app/api/saved-jobs/import/route.ts', 1],
@@ -855,7 +855,12 @@ describe('job route reporting', () => {
     const source = readFileSync(join(process.cwd(), file), 'utf8')
     const calls = source.match(/reportServerError\(.*\)$/gm) ?? []
     expect(calls).toHaveLength(count)
+    // PW1: one helper names the order and the listing's first signs; every label it is given is fixed words too.
+    const told = file.endsWith('webhook/route.ts') ? [...source.matchAll(/tellAPerson\(([^,]+), orderId/g)].map(m => m[1]).filter(l => l !== 'label: string') : []
+    for (const label of told) expect(label).toMatch(/^'[a-z ]+'$/)
+    if (file.endsWith('webhook/route.ts')) expect(told).toHaveLength(5)
     for (const call of calls) {
+      if (told.length > 0 && call === "reportServerError(label, new Error(label), { area: 'public', code: orderAndListing })") continue
       expect(call).toMatch(
         /^reportServerError\('[a-z ]+', (err|reapErr|new Error\('[a-z ]+'\)), \{ area: '(cron|ingest|public)'(, code: (platform|errorCode\(err\)))? \}\)$/,
       )

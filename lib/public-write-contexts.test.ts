@@ -290,7 +290,7 @@ describe('public form and payment routes use the limit for their work', () => {
 
   it('the paid-order notification records the order on its own write-limited client', async () => {
     const used = await contextsOf(() => webhook(webhookRequest('order_created')))
-    // One client for marking the listing paid, one for the order reference.
-    expect(used).toEqual(['publicWrite', 'publicWrite'])
+    // PW1: the order's number is written in the one write that marks the listing paid.
+    expect(used).toEqual(['publicWrite'])
   })
 })
