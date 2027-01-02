@@ -476,16 +476,16 @@ export default function HireTalentClient({ isEthioTax: isEthioTaxProp, link = nu
                         <p className="text-sm text-slate-500">Review the details below then submit your brief.</p>
                       </div>
                       <div className="bg-slate-50 rounded-xl border border-slate-200 divide-y divide-slate-200 text-sm">
-                        <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Company</span><span className="text-slate-600">{form.company_name}</span></div>
-                        <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Contact</span><span className="text-slate-600">{form.contact_name}</span></div>
-                        <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Email</span><span className="text-slate-600">{form.contact_email}</span></div>
-                        {form.contact_phone && <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Phone</span><span className="text-slate-600">{form.contact_phone}</span></div>}
-                        <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Role</span><span className="text-slate-600">{form.role_title}</span></div>
+                        <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Company</span><span translate="no" className="text-slate-600">{form.company_name}</span></div>
+                        <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Contact</span><span translate="no" className="text-slate-600">{form.contact_name}</span></div>
+                        <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Email</span><span translate="no" className="text-slate-600">{form.contact_email}</span></div>
+                        {form.contact_phone && <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Phone</span><span translate="no" className="text-slate-600">{form.contact_phone}</span></div>}
+                        <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Role</span><span translate="no" className="text-slate-600">{form.role_title}</span></div>
                         <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Contract Type</span><span className="text-slate-600">{form.contract_type}</span></div>
-                        <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Location</span><span className="text-slate-600">{form.location}</span></div>
-                        {form.salary_budget && <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Budget</span><span className="text-slate-600">{form.salary_budget}</span></div>}
-                        {form.start_date && <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Start Date</span><span className="text-slate-600">{form.start_date}</span></div>}
-                        {form.jurisdiction && <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Jurisdiction</span><span className="text-slate-600">{form.jurisdiction}</span></div>}
+                        <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Location</span><span translate="no" className="text-slate-600">{form.location}</span></div>
+                        {form.salary_budget && <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Budget</span><span translate="no" className="text-slate-600">{form.salary_budget}</span></div>}
+                        {form.start_date && <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Start Date</span><span translate="no" className="text-slate-600">{form.start_date}</span></div>}
+                        {form.jurisdiction && <div className="px-5 py-3 flex gap-3"><span className="font-semibold text-slate-700 w-36 shrink-0">Jurisdiction</span><span translate="no" className="text-slate-600">{form.jurisdiction}</span></div>}
                       </div>
                       <div className="bg-slate-50 rounded-lg border border-slate-200 p-4">
                         <p className="text-xs text-slate-500 leading-relaxed">By submitting this brief you confirm that you have authority to engage a recruitment service on behalf of your organisation. We will contact you within 2 working days to discuss your requirement and send a Fee Agreement Letter before any search begins.</p>

@@ -30,6 +30,11 @@ describe('RL2: a title that names our work and another trade', () => {
     it(`FN1, ${t}: our role stands first; the trade after it is the employer's`, () => { expect(isRelevantByText(t, ANY)).toBe(true) })
   for (const t of ['Software Engineer - Finance', 'Solicitor (Tax)', 'Sales Manager - Accountancy Software', 'Night Auditor', 'Fleet Compliance Manager', 'Building Compliance Manager', 'Clinical Auditor', 'Environmental Auditor', 'ISO Auditor', 'Teacher of Accounting', 'Account Manager - Accountants', 'HR Manager - Accountancy Practice'])
     it(`FN1, ${t}: another trade's role stands first`, () => { expect(isRelevantByText(t, ANY)).toBe(false) })
+  for (const t of ['Solicitors Cashier', "Solicitor's Cashier", 'Purchasing Ledger Clerk', 'Accountant at Property Developer', 'Payroll Manager for Nurse Agency', 'Account Assistant', 'Accounts Supervisor', 'Internal Auditor - Clinical Services', 'Clinical Services Internal Auditor', 'Energy External Auditor', 'Audit Manager, Environmental Group'])
+    it(`SM1, ${t}: ours`, () => { expect(isRelevantByText(t, ANY)).toBe(true) })
+  for (const t of ['Account Lead', 'Key Account Specialist', 'Account Supervisor', 'Account Coordinator', 'Clinical Coding Auditor', 'Environmental Health Auditor', 'Health and Safety Lead Auditor', 'ISO 9001 Auditor', 'ISO 27001 Lead Auditor', 'Sales Manager for Accountants', 'Recruiter for Finance Managers'])
+    it(`SM1, ${t}: another trade`, () => { expect([isRelevantByText(t, ANY), isRelevantByText(t, SELLS)]).toEqual([false, false]) })
+  it('SM1: "Account Specialist" says nothing of our work by itself: its description decides', () => { expect([isRelevantByText('Account Specialist', ANY), isRelevantByText('Account Specialist', FIN)]).toEqual([false, true]) })
   it('no word of the taxonomy that names accounting or finance is called another trade outright', () => { expect(ACCOUNTING_FINANCE_KEYWORDS.filter(k => !WIDE_KEYWORDS.has(k) && OTHER_TRADE_OUTRIGHT.test(k))).toEqual([]) })
   it('the team\'s second look never reaches an employer\'s own listing', () => {
     const team = readdirSync(join(process.cwd(), 'app/api')).find(d => existsSync(join(process.cwd(), 'app/api', d, 'jobs/reevaluate-relevance/route.ts')))!

@@ -313,7 +313,7 @@ export const WIDE_KEYWORDS: ReadonlySet<string> = new Set<string>([
 // RL1: a title of another trade. Asked only when the title names nothing of accounting or finance: then the description, in
 // which a seller of accounting software names every finance team he calls on, must not bring it in.
 export const OTHER_TRADE = new RegExp('\\b(?:' + [
-  'sales', 'account (?:executive|manager|director|management)', 'business development', 'demand generation', 'marketing', 'marketer', 'brand', 'content', 'copywriter', 'video', 'social media', 'seo', 'growth',
+  'sales', 'account (?:executive|manager|director|management|lead|supervisor|handler|co-?ordinator|representative|partner)', 'key accounts?', 'business development', 'demand generation', 'marketing', 'marketer', 'brand', 'content', 'copywriter', 'video', 'social media', 'seo', 'growth',
   'customer (?:success|service|support|experience)', 'call centre', 'call center', 'receptionist', 'public relations', 'communications', 'events?',
   'engineer(?:ing)?', 'developer', 'software', 'devops', 'architect', 'programmer', 'data scientist', 'machine learning', 'designer', 'ux', 'product (?:manager|owner|designer|marketing)', 'scrum', 'it support', 'helpdesk', 'cyber ?security', 'network',
   'recruiter', 'recruitment', 'talent', 'human resources', 'hr', 'people (?:partner|operations|manager)', 'learning and development', 'trainer',
@@ -332,7 +332,8 @@ export const OTHER_TRADE_OUTRIGHT = new RegExp('\\b(?:' + [
   'software (?:account|sales|test\\w*|architect|support|implementation)', 'engineer', 'developer', 'devops', 'programmer', 'architect', 'data scientist', 'machine learning', 'scrum',
   'recruiter', 'recruitment (?:consultant|manager|partner|coordinator|resourcer|specialist|advis[eo]r|lead)', 'talent acquisition', 'solicitor', 'lawyer', 'paralegal', 'attorney', 'legal counsel', 'nurse', 'teacher', 'driver',
   // FN1: auditors and compliance officers of other things than money
-  '(?:night|food(?: safety)?|safety|environmental|clinical|energy|quality(?: assurance| control| management)?|iso) audit(?:or|ors|ing)?', 'quality (?:assurance|control|management)', 'food safety',
+  // (SM1: with up to two words between, "Clinical Coding Auditor", "Health and Safety Lead Auditor"; an internal or external auditor in such a trade is ours.)
+  '(?:night|food|safety|environmental|clinical|energy|quality|iso)(?: (?!internal|external|financial|finance|statutory|tax|it|and)\\S+){0,2} audit(?:or|ors|ing)?', 'quality (?:assurance|control|management)', 'food safety',
   '(?:trade|fleet|building|fire|gas|electrical|housing|vehicle|transport|technical|environmental|site|health and safety) compliance',
 ].join('|') + ')\\b', 'i')
 
@@ -340,7 +341,9 @@ export const OTHER_TRADE_OUTRIGHT = new RegExp('\\b(?:' + [
 // the role; "Recruitment Consultant - Accountancy & Finance" names another trade's role first.
 export const OUR_ROLE = new RegExp('\\b(?:' + [
   'accountants?', 'book ?keepers?', 'auditors?', 'financial controller', 'credit controller', 'treasurer', 'actuar(?:y|ies)',
-  '(?:finance|financial|accounts?|accounting|accountancy|tax|vat|audit|payroll|treasury|credit|ledger|fp and a)\\b(?: \\S+){0,2} (?:manager|director|officer|assistant|analyst|clerk|administrator|business partner|partner|lead|specialist|supervisor|advis[eo]r|trainee|associate|controller)',
+  // SM1: in the singular, "account" is mostly a seller's customer ("Account Lead", "Key Account Specialist").
+  'account (?:clerk|assistant|officer)',
+  '(?:finance|financial|accounts|accounting|accountancy|tax|vat|audit|payroll|treasury|credit|ledger|fp and a)\\b(?: \\S+){0,2} (?:manager|director|officer|assistant|analyst|clerk|administrator|business partner|partner|lead|specialist|supervisor|advis[eo]r|trainee|associate|controller)',
 ].join('|') + ')\\b', 'i')
 
 // Curated subset for API provider query terms — roles and qualifications only.

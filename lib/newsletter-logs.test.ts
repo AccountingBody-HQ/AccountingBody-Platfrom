@@ -55,9 +55,7 @@ describe('newsletter log lines', () => {
   it('the three routes that logged whole objects now log codes', () => {
     expect(readFileSync(join(process.cwd(), 'app/api/subscribe/route.ts'), 'utf8')).toContain('console.error("Subscribe error:", errorCode(error))')
     expect(readFileSync(join(process.cwd(), 'app/api/contact/route.ts'), 'utf8')).toContain("console.error('Contact route error:', errorCode(error))")
-    expect(readFileSync(join(process.cwd(), 'app/api/confirm-subscription/route.ts'), 'utf8')).toContain(
-      'console.error("Admin notification error:", errorCode(emailError))',
-    )
+    expect(readFileSync(join(process.cwd(), 'lib/after-answer.ts'), 'utf8')).toContain("console.error('work after the answer failed', errorCode(error))")
   })
 
   it('errorCode gives only a short code, never the message', () => {

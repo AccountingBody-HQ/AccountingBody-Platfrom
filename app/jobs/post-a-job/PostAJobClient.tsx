@@ -413,9 +413,9 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
                 <div className="rounded-xl border border-slate-200 p-5 mb-6" style={{ background: '#FAFAF8' }}>
                   <p className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">Summary</p>
                   <dl className="space-y-1.5 text-sm">
-                    <div className="flex justify-between gap-4"><dt className="text-slate-500 shrink-0">Job title</dt><dd className="text-navy-950 font-semibold text-right min-w-0 break-words">{form.title || '—'}</dd></div>
-                    <div className="flex justify-between gap-4"><dt className="text-slate-500 shrink-0">Company</dt><dd className="text-navy-950 font-semibold text-right min-w-0 break-words">{form.companyName || '—'}</dd></div>
-                    <div className="flex justify-between gap-4"><dt className="text-slate-500 shrink-0">Location</dt><dd className="text-navy-950 font-semibold text-right min-w-0 break-words">{form.locationRemote ? remotePlace(form.locationText) : (form.locationText || '—')}</dd></div>
+                    <div className="flex justify-between gap-4"><dt className="text-slate-500 shrink-0">Job title</dt><dd translate="no" className="text-navy-950 font-semibold text-right min-w-0 break-words">{form.title || '—'}</dd></div>
+                    <div className="flex justify-between gap-4"><dt className="text-slate-500 shrink-0">Company</dt><dd translate="no" className="text-navy-950 font-semibold text-right min-w-0 break-words">{form.companyName || '—'}</dd></div>
+                    <div className="flex justify-between gap-4"><dt className="text-slate-500 shrink-0">Location</dt><dd translate="no" className="text-navy-950 font-semibold text-right min-w-0 break-words">{form.locationRemote ? remotePlace(form.locationText) : (form.locationText || '—')}</dd></div>
                     <div className="flex justify-between gap-4"><dt className="text-slate-500 shrink-0">Employment type</dt><dd className="text-navy-950 font-semibold text-right capitalize min-w-0 break-words">{form.employmentType.replace('_', ' ') || '—'}</dd></div>
                     <div className="flex justify-between gap-4"><dt className="text-slate-500 shrink-0">Application method</dt><dd className="text-navy-950 font-semibold text-right capitalize min-w-0 break-words">{form.applyMethod}</dd></div>
                   </dl>

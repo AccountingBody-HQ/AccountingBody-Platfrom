@@ -5,6 +5,7 @@ export const fetchCache = "force-no-store"
 
 import { NextRequest, NextResponse } from "next/server"
 import { mailDoor } from "@/lib/mail-door"
+import { afterAnswer } from "@/lib/after-answer"
 import { getServerSupabase } from "@/lib/supabase-server"
 import { checkEmailSend } from "@/lib/email-check"
 import { escapeHtml, withoutLineBreaks } from "@/lib/html-escape"
@@ -125,12 +126,9 @@ export async function POST(req: NextRequest) {
 
   const email = row.email
 
-  // WL1: the letter of welcome. It and the notice to the team go side by side, so the reader waits for neither longer than for one.
-  const welcome = sendWelcome(mailDoor("newsletter"), { id: row.id, email, platform })
-
-  // The subscription is saved, so a failed team notification is logged and
-  // the visitor still sees the confirmed page.
-  try {
+  // WL1: the letter of welcome. SM1: it and the notice to the team go after the answer, side by side: the subscription is
+  // saved, so the reader waits for no mail service, and a notice that fails is reported.
+  await afterAnswer("team-notice", async () => {
     const notifyResult = await resend.emails.send({
       from: brand.name + " <noreply@accountingbody.com>",
       to: "info@accountingbody.com",
@@ -138,10 +136,8 @@ export async function POST(req: NextRequest) {
       html: "<!DOCTYPE html><html><body style=\"margin:0;padding:0;background:#f8fafc;font-family:Georgia,serif;\"><div style=\"max-width:560px;margin:40px auto;background:#fff;border-radius:12px;border:1px solid #e2e8f0;overflow:hidden;\"><div style=\"background:" + brand.color + ";padding:32px 40px;\"><p style=\"color:" + goldOn(brand.color) + ";font-size:11px;font-weight:700;letter-spacing:0.15em;text-transform:uppercase;margin:0 0 8px;\">" + brand.name + " - Admin</p><h1 style=\"color:#fff;font-size:24px;margin:0;line-height:1.3;\">New confirmed subscriber.</h1></div><div style=\"padding:32px 40px;\"><p style=\"color:#475569;font-size:15px;line-height:1.7;margin:0 0 8px;\"><strong>Email:</strong> " + escapeHtml(email) + "</p><p style=\"color:#475569;font-size:15px;line-height:1.7;margin:0 0 8px;\"><strong>Platform:</strong> " + platform.toUpperCase() + "</p><p style=\"color:#475569;font-size:15px;line-height:1.7;margin:0 0 28px;\"><strong>Time:</strong> " + new Date().toUTCString() + "</p><a href=\"https://accountingbody.com/" + getAdminPath() + "\" style=\"display:inline-block;background:#C9982A;color:#0a0f2e;font-weight:700;font-size:14px;padding:12px 24px;border-radius:8px;text-decoration:none;\">View subscribers</a></div><div style=\"background:#f8fafc;padding:20px 40px;border-top:1px solid #e2e8f0;\"><p style=\"color:#64748b;font-size:12px;margin:0;\">" + brand.name + " - Expert accounting and finance services. <a href=\"https://" + brand.domain + "\" style=\"color:#64748b;\">" + brand.domain + "</a></p></div></div></body></html>",
     })
     checkEmailSend(notifyResult, "subscription team notification")
-  } catch (emailError) {
-    console.error("Admin notification error:", errorCode(emailError))
-  }
+  })
+  await afterAnswer("welcome-letter", () => sendWelcome(mailDoor("newsletter"), { id: row.id, email, platform }))
 
-  await welcome
   return go("https://" + brand.domain + "/?confirmed=true")
 }

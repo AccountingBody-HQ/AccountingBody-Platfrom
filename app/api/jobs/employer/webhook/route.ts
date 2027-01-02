@@ -77,10 +77,10 @@ async function mailed(what: string, send: () => Promise<boolean>): Promise<boole
 
 /** Money that fits no listing: a person looks. The report names the order and the listing's first signs, and nobody. FN1: the reports are
  * held to one a label in ten minutes, so a letter to the team names each order; one that did not go has the message sent again. */
-async function tellAPerson(label: string, what: string, orderId: string, jobId: string): Promise<boolean> {
+async function tellAPerson(label: string, what: string, orderId: string, jobId: string, which = ''): Promise<boolean> {
   const orderAndListing = `${orderId}.${jobId.slice(0, 8)}`
   reportServerError(label, new Error(label), { area: 'public', code: orderAndListing })
-  return mailed('team payment question', () => sendPaymentQuestionEmail(what, orderId, jobId, `money/${label.replace(/\s+/g, '-')}/${orderId}`))
+  return mailed('team payment question', () => sendPaymentQuestionEmail(what, orderId, jobId, `money/${label.replace(/\s+/g, '-')}/${orderId}${which ? `/${which}` : ''}`))
 }
 
 export async function POST(req: NextRequest) {
@@ -104,7 +104,7 @@ export async function POST(req: NextRequest) {
   if (eventName !== 'order_created' && eventName !== 'order_refunded') return received()
 
   let unread = true   // signed, and still not readable: it would be the same the next time
-  let order = ''
+  let order = '', listing = ''
   try {
     const payload: unknown = JSON.parse(rawBody)
     unread = false
@@ -113,9 +113,15 @@ export async function POST(req: NextRequest) {
     if (!isRecord(data) || !isRecord(attributes)) return received()
     const orderId = order = String(data.id)
     const { jobId, manageToken } = extractCustomData(payload)
+    listing = jobId ?? ''
 
     if (eventName === 'order_created') {
-      if (attributes.status !== 'paid') return received()
+      if (attributes.status !== 'paid') {
+        // SM1: an order that failed took no money. Any other state (the service holds it, or calls it a fraud) is for a person: no later message of it is asked for here.
+        const state = typeof attributes.status === 'string' ? attributes.status.replace(/[^a-z_]/g, '').slice(0, 30) : ''
+        if (state === 'failed') return received()
+        return (await tellAPerson('order that is not paid', `An order came in that is not paid${state ? ` (the payment service calls it "${state}")` : ''}. The listing stays as it is.`, orderId, jobId ?? '', state)) ? received() : again()
+      }
       if (!jobId) {
         return (await tellAPerson('payment that names no listing', 'An order was paid and its message names no listing.', orderId, '')) ? received() : again()
       }
@@ -143,15 +149,21 @@ export async function POST(req: NextRequest) {
     }
     if (attributes.status === 'partial_refund') {
       // A part of the money went back: whether the listing stays is a person's decision.
-      return (await tellAPerson('part of a payment refunded', 'A part of this order was refunded. The listing stays as it is: whether it goes is for you to say.', orderId, jobId)) ? received() : again()
+      return (await tellAPerson('part of a payment refunded', 'A part of this order was refunded. The listing stays as it is: whether it goes is for you to say.', orderId, jobId,
+        // SM1: a second part is another letter.
+        typeof attributes.refunded_amount === 'number' ? String(attributes.refunded_amount) : '')) ? received() : again()
     }
-    const refund = await refundJob(jobId, orderId)
+    let refund = await refundJob(jobId, orderId)
     if (!refund) {
       // FN1: a refund may overtake the message of its own payment. It is asked for again until the payment is in, and then closes the listing.
       if (await waitsForPayment(jobId)) {
         await tellAPerson('refund before its payment', 'An order was refunded before the message of its payment had come. It is asked for again by itself; if this listing stands as paid tomorrow, close it.', orderId, jobId)
         return again()
       }
+      // SM1: the payment may have been written between the two questions above: then the refund finds its listing now.
+      refund = await refundJob(jobId, orderId)
+    }
+    if (!refund) {
       return (await tellAPerson('refund for a listing that does not carry its order', 'An order was refunded, and the listing it names was paid by another order or by none.', orderId, jobId)) ? received() : again()
     }
     const { job } = refund
@@ -167,6 +179,9 @@ export async function POST(req: NextRequest) {
     // Otherwise the database did not answer: nothing, or not everything, was done. The message is wanted again.
     console.error('jobs/employer/webhook processing error:', errorCode(err))
     reportServerError('payment notice failed', err, { area: 'public', ...(order ? { code: order } : {}) })
-    return unread ? received() : again()
+    if (unread) return received()
+    // SM1: the service asks a few times and then stops, so the order is named in a letter, which needs no database.
+    if (order) await mailed('team payment question', () => sendPaymentQuestionEmail('A message about this order could not be worked through, because our database did not answer. The payment service sends it again a few times. If the listing has not moved within the hour, work it through by hand.', order, listing, `money/message-not-worked-through/${order}/${eventName}`))
+    return again()
   }
 }

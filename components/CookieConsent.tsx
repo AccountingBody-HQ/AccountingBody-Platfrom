@@ -153,9 +153,11 @@ export default function CookieConsent({ gtmId, adsenseId, isEthioTax }: Props) {
     } else {
       clearGoogleCookies()
       // Code already loaded in this page cannot be unloaded: start a clean page without it.
+      // SM1: unless a form is half written here: then the code is told to stop, and the clean page comes with the next one.
       if (thirdPartyLoaded()) {
-        window.location.reload()
-        return
+        if (!typed.current) { window.location.reload(); return }
+        cleanDue.current = true
+        denyGoogle()
       }
     }
     moveFocusOut()
