@@ -836,6 +836,8 @@ font { display: inline !important; }
   color: #e2e8f0;
   padding: 0;
 }
+/* RL1: bold words in code keep the code's own colour: navy on the dark block could not be read. */
+.html-content code :is(strong, b) { color: inherit; }
 
 /* Dividers and images */
 .html-content hr,

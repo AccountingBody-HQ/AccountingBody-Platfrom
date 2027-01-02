@@ -288,6 +288,42 @@ export const ACCOUNTING_FINANCE_KEYWORDS: string[] = Array.from(
   new Set(Object.values(KEYWORD_TAXONOMY).flat())
 )
 
+// RL1: words of the taxonomy that stand in the adverts of every trade ("retail", "SAP", "compliance", "analyst"). Alone they
+// say nothing of the role, so they count only beside a word of accounting or finance (lib/ingestion/validate.ts).
+// The whole software and sector lists are of this kind, but for the terms that name accounting or finance themselves.
+const NAMES_FINANCE = /account|financ|audit|tax|actuar|pension|investment banking|bdo|rsm|mazars|grant thornton|big (?:four|4)/i
+export const WIDE_KEYWORDS: ReadonlySet<string> = new Set<string>([
+  ...[...KEYWORD_TAXONOMY.software, ...KEYWORD_TAXONOMY.sectors].filter(k => !NAMES_FINANCE.test(k)),
+  'financial services',
+  // short forms that mean other things elsewhere
+  'ATT', 'CIA', 'CFE', 'CGA', 'ACAG', 'CMA', 'FD', 'AP', 'AR', 'NAV', 'FX', 'ICPA', 'ISCA', 'ICAN', 'finalist', 'part qualified',
+  // titles of every department
+  'analyst', 'controller', 'business analyst', 'business partnering', 'director of corporate', 'practice manager', 'reporting manager',
+  'reporting analyst', 'reporting specialist', 'internal reporting', 'external reporting', 'client reporting', 'capital reporting',
+  'international reporting', 'management reporting', 'regional controller', 'pricing manager', 'pricing analyst', 'cost manager', 'cost controller',
+  'commercial analyst', 'revenue operations', 'revenue operations analyst', 'trust manager', 'private client', 'collections manager',
+  'planning and analysis', 'billings manager', 'billings specialist', 'graduate scheme', 'school leaver',
+  // things that every business does
+  'compliance', 'compliance officer', 'compliance manager', 'compliance analyst', 'risk manager', 'risk analyst', 'operational risk', 'enterprise risk',
+  'annual report', 'consolidation', 'assurance', 'budgeting', 'forecasting', 'P&L', 'profit and loss', 'costing', 'expenses', 'billing', 'invoicing',
+  'cash flow', 'due diligence', 'asset management', 'portfolio management', 'portfolio manager', 'capital management', 'restructuring', 'private equity',
+  'venture capital', 'valuation manager', 'payroll',
+])
+
+// RL1: a title of another trade. Asked only when the title names nothing of accounting or finance: then the description, in
+// which a seller of accounting software names every finance team he calls on, must not bring it in.
+export const OTHER_TRADE = new RegExp('\\b(?:' + [
+  'sales', 'account (?:executive|manager|director|management)', 'business development', 'demand generation', 'marketing', 'marketer', 'brand', 'content', 'copywriter', 'video', 'social media', 'seo', 'growth',
+  'customer (?:success|service|support|experience)', 'call centre', 'call center', 'receptionist', 'public relations', 'communications', 'events?',
+  'engineer(?:ing)?', 'developer', 'software', 'devops', 'architect', 'programmer', 'data scientist', 'machine learning', 'designer', 'ux', 'product (?:manager|owner|designer|marketing)', 'scrum', 'it support', 'helpdesk', 'cyber ?security', 'network',
+  'recruiter', 'recruitment', 'talent', 'human resources', 'hr', 'people (?:partner|operations|manager)', 'learning and development', 'trainer',
+  'procurement', 'buyer', 'purchasing', 'supply chain', 'logistics', 'warehouse', 'driver', 'transport', 'fleet', 'mechanic', 'technician', 'electrician', 'plumber', 'welder', 'joiner', 'carpenter', 'installer', 'maintenance', 'facilities', 'cleaner', 'housekeep\\w*', 'caretaker', 'security (?:guard|officer)',
+  'nurse', 'nursing', 'doctor', 'dentist', 'dental', 'pharmac\\w+', 'physio\\w*', 'therapist', 'clinical', 'medical', 'care (?:assistant|worker|home)', 'carer', 'support worker', 'social worker', 'midwife', 'radiograph\\w*', 'veterinary',
+  'teacher', 'teaching', 'tutor', 'lecturer', 'nursery', 'childcare', 'chef', 'cook', 'kitchen', 'waiter', 'waitress', 'barista', 'bar staff', 'hotel', 'restaurant',
+  'store (?:manager|assistant)', 'shop', 'merchandis\\w+', 'cashier', 'retail assistant', 'estate agent', 'lettings?', 'surveyor', 'solicitor', 'lawyer', 'paralegal', 'legal counsel', 'attorney', 'legal',
+  'construction', 'site manager', 'quantity surveyor', 'document controller', 'production', 'quality (?:assurance|control)', 'laborator\\w+', 'scientist', 'chemist', 'health and safety', 'environmental', 'farm', 'gardener', 'personal trainer', 'stylist', 'hairdresser', 'beautician',
+].join('|') + ')\\b', 'i')
+
 // Curated subset for API provider query terms — roles and qualifications only.
 // These are the terms sent as search queries to external APIs (Adzuna etc).
 // Kept focused so API calls return precise, relevant results.
