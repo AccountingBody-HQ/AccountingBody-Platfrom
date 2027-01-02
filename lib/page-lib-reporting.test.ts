@@ -603,6 +603,7 @@ const REPORTING: Record<string, string[]> = {
     "reportServerError('newsletter timetable not read', open.error, { area: 'cron' })",
     "reportServerError('newsletter send waits for a person', new Error('see the newsletter screen'), { area: 'cron', code: step.why })",
   ],
+  'lib/newsletter-welcome.ts:sendWelcome': ["reportServerError('newsletter welcome not sent', error, { area: 'public' })"],
   'lib/newsletter-unsubscribe.ts:unsubscribeByToken': ["reportServerError('unsubscribe: save failed', error, { area: 'public' })"],
   'lib/newsletter-unsubscribe.ts:requestUnsubscribeLink': [
     "reportServerError('unsubscribe request: lookup failed', error, { area: 'public' })",

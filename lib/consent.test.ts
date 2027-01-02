@@ -142,6 +142,23 @@ describe('consent module (lib/consent.ts)', () => {
   })
 })
 
+describe('WL1: a personal address is not told by a detour either', () => {
+  it('the page before this one: a script that asks gets no answer when it was a personal page, and the true one otherwise', async () => {
+    for (const [before, answer] of [['https://accountingbody.com/unsubscribe?token=abc', ''], ['https://accountingbody.com/jobs?q=vat', 'https://accountingbody.com/jobs?q=vat'], ['', '']] as const) {
+      const b = fakeBrowser(); Object.assign(b.window, { location: { hostname: 'x.test', search: '' } }); const doc = b.window.document as { referrer?: string }; doc.referrer = before
+      const m = await freshModule(); m.applyConsent('accepted', { gtmId: 'GTM-X', adsenseId: '' }); expect([b.scripts.length, doc.referrer]).toEqual([1, answer]); vi.unstubAllGlobals()
+    }
+  })
+  it('a step back onto a personal page: the word is held back from everybody after us, and the page is fetched anew; other steps go on', async () => {
+    for (const [loaded, search, held] of [[true, '?token=abc', true], [true, '?q=vat', false], [false, '?token=abc', false]] as const) {
+      const b = fakeBrowser(), heard: [string, (e: Event) => void, boolean][] = []; Object.assign(b.window, { location: { hostname: 'x.test', search }, __gtm_loaded: loaded, addEventListener: (k: string, f: (e: Event) => void, c: boolean) => heard.push([k, f, c]), removeEventListener: () => {} })
+      const m = await freshModule(), reload = vi.fn(), stop = vi.fn(); m.guardPersonalSteps(reload)
+      expect(heard.map(h => [h[0], h[2]])).toEqual([['popstate', true]]); heard[0][1]({ stopImmediatePropagation: stop } as unknown as Event)
+      expect([reload.mock.calls.length, stop.mock.calls.length]).toEqual(held ? [1, 1] : [0, 0]); vi.unstubAllGlobals()
+    }
+  })
+})
+
 describe('no Google tag or ad code before consent (app/layout.tsx)', () => {
   const layout = read('app/layout.tsx')
   it('renders no AdSense script and no GTM noscript frame on the server', () => {

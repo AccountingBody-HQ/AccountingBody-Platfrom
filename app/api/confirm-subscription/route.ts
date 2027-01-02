@@ -11,6 +11,7 @@ import { escapeHtml, withoutLineBreaks } from "@/lib/html-escape"
 import { getAdminPath } from "@/lib/middleware-logic"
 import { hashConfirmationToken, isConfirmationFresh, isConfirmationTokenShape } from "@/lib/newsletter-tokens"
 import { errorCode, newsletterBrand } from "@/lib/newsletter-signup"
+import { sendWelcome } from "@/lib/newsletter-welcome"
 import { OWNER_STATEMENT_AT } from "@/lib/newsletter-send"
 import { goldOn } from '@/lib/email-colours'
 import { PRESS_WORDS, pressPage, pressedFields } from "@/lib/link-press-page"
@@ -124,6 +125,9 @@ export async function POST(req: NextRequest) {
 
   const email = row.email
 
+  // WL1: the letter of welcome. It and the notice to the team go side by side, so the reader waits for neither longer than for one.
+  const welcome = sendWelcome(mailDoor("newsletter"), { id: row.id, email, platform })
+
   // The subscription is saved, so a failed team notification is logged and
   // the visitor still sees the confirmed page.
   try {
@@ -138,5 +142,6 @@ export async function POST(req: NextRequest) {
     console.error("Admin notification error:", errorCode(emailError))
   }
 
+  await welcome
   return go("https://" + brand.domain + "/?confirmed=true")
 }
