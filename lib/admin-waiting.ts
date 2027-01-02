@@ -17,6 +17,7 @@ const KINDS = {
   untoldCandidates: ['decided candidate with no e-mail on record', 'decided candidates with no e-mail on record', 'candidates?status=untold'],
   untoldFirms: ['decided application with no e-mail on record', 'decided applications with no e-mail on record', 'jobs-firms?status=untold'],
   untoldJobs: ['decided job with no e-mail on record', 'decided jobs with no e-mail on record', 'jobs?status=untold'],
+  sendAsks: ['newsletter send asks what to do', 'newsletter sends ask what to do', 'newsletter'],
   scholarships: ['scholarship to check', 'scholarships to check', 'scholarships'],
   courseSign: ['course to read and sign', 'courses to read and sign', 'content-studio'],
   coursePublish: ['signed course to publish', 'signed courses to publish', 'content-studio'],

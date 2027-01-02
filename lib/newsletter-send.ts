@@ -43,6 +43,7 @@ export const BUSY_PAUSES_MS = [1_000, 2_000] as const
 /** What the admin is told. Each sentence says what happened and what to do next; none promises a result. */
 export const ISSUE_WORDS = {
   badRequest: 'That request could not be read. Reload the page and try again.',
+  badTime: 'Set a time at least five minutes from now and at most 60 days ahead.',
   badWords: `An issue needs a site, a subject of at most ${ISSUE_SUBJECT_MOST} signs and a text of at most ${ISSUE_TEXT_MOST.toLocaleString('en-GB')} signs.`,
   noTopic: 'Tick at least one thing that this issue covers.',
   countFailed: 'How many readers want this could not be read just now. Try again in a minute.',
@@ -101,8 +102,12 @@ export type IssueRow = {
   pending_at?: string | null
   /** MK1: what the issue covers; empty: everything, so every reader gets it. */
   topics?: string[] | null
+  /** MK2: when the team wants this tested issue to begin by itself; empty: when somebody presses. */
+  begin_at?: string | null
+  /** MK2: when this send last moved on. */
+  moved_at?: string | null
 }
-export const ISSUE_COLUMNS = 'id, platform, subject, body, body_hash, state, total, sent, failed, cursor, created_at, tested_at, started_at, finished_at, stopped_at, pending_id, pending_at, topics'
+export const ISSUE_COLUMNS = 'id, platform, subject, body, body_hash, state, total, sent, failed, cursor, created_at, tested_at, started_at, finished_at, stopped_at, pending_id, pending_at, topics, begin_at, moved_at'
 
 export type IssueMailer = {
   emails: {
@@ -302,7 +307,7 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
    * window that gave up on the same subscriber may have taken the mark off while this call's e-mail went; the place is still this one's. */
   const keep = async (next: { sent: number; failed: number; cursor: string | null }, end: boolean): Promise<boolean | 'error'> => {
     const write = (mark: string | null) => {
-      const row = supabase.from('newsletter_sends').update({ ...next, ...(covers !== null && next.sent + next.failed > issue.total ? { total: next.sent + next.failed } : {}), pending_id: null, pending_at: null, ...(end ? { state: 'sent', finished_at: clock().toISOString() } : {}) }).eq('id', issue.id).eq('state', 'sending')
+      const row = supabase.from('newsletter_sends').update({ ...next, ...(covers !== null && next.sent + next.failed > issue.total ? { total: next.sent + next.failed } : {}), pending_id: null, pending_at: null, moved_at: clock().toISOString(), ...(end ? { state: 'sent', finished_at: clock().toISOString() } : {}) }).eq('id', issue.id).eq('state', 'sending')
       const placed = cursor === null ? row.is('cursor', null) : row.eq('cursor', cursor)
       return (mark === null ? placed.is('pending_id', null) : placed.eq('pending_id', mark)).select('id')
     }
@@ -365,9 +370,9 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
     room = roomNow(load.load)   // no room: nothing is read or sent below, and the send waits (the stop after the loop says when room returns)
   }
   const most = Math.min(ISSUE_BATCH, Math.max(left, 0), room)
-  let rows: { id: string; email: string }[] = []
+  let rows: { id: string; email: string }[] = [], behind = false
   if (most > 0) {
-    let query = supabase.from('email_subscribers').select('id, email').eq('platform', issue.platform).eq('status', 'subscribed').or(CONFIRMED_RULE).order('id', { ascending: true }).limit(most)
+    let query = supabase.from('email_subscribers').select('id, email').eq('platform', issue.platform).eq('status', 'subscribed').or(CONFIRMED_RULE).order('id', { ascending: true }).limit(most + 1)
     if (cursor) query = query.gt('id', cursor)
     // NL6 (the reading's (c)3): an issue goes to those who stood on the list when it BEGAN. One who joins on a later day of a
     // long send is not in it (the next issue is theirs); otherwise the newcomer would take a place of the fixed number and the
@@ -382,7 +387,10 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
       reportServerError('admin newsletter list not read', error, { area: 'admin' })
       return { kind: 'server-error' }
     }
-    rows = (data ?? []) as { id: string; email: string }[]
+    // MK2: one more than this batch may take is asked for, only to know whether anybody stands behind it: a list that ends with
+    // the day's last place is at its end, and does not wait a day for nobody.
+    const found = (data ?? []) as { id: string; email: string }[]
+    rows = found.slice(0, most); behind = found.length > most
   }
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i]
@@ -474,11 +482,11 @@ export async function sendIssueBatch({ supabase, resend, issue, skipFirst = fals
   // The end: the list is at its end, or the number fixed at the start is reached. One who confirms while a send runs is not in
   // this issue (the audience is who stood on the list when it began): the next one is theirs.
   // NL6: the room of the 24 hours was the limit of this batch, and addresses are left: the send waits for room.
-  if (rows.length === most && most === room && (open || issue.total - sent - failed > 0)) {
+  if ((most === 0 || behind) && most === room && (open || issue.total - sent - failed > 0)) {
     const load = await hoursLoad(supabase, clock())
     return { kind: 'stopped', why: 'day', sent, failed, back: load?.back ?? null }
   }
-  if (rows.length < most || (!open && issue.total - sent - failed <= 0)) {
+  if (!behind || (!open && issue.total - sent - failed <= 0)) {
     const kept = await keep({ sent, failed, cursor }, true)
     if (kept !== true) return kept === 'error' ? { kind: 'server-error' } : { kind: 'stopped', why: 'elsewhere', sent, failed }
     return { kind: 'done', sent, failed }
@@ -512,7 +520,7 @@ export async function saveIssueDraft({ supabase, id, platform, subject, text, to
   const cleanSubject = issueSubject(subject), cleanText = issueText(text), covers = readTopics(topics)
   if ((platform !== 'ab' && platform !== 'et') || !cleanSubject || !cleanText) return { kind: 'bad-words' }
   if (!covers.ok) return { kind: 'no-topic' }
-  const words = { platform, subject: cleanSubject, body: cleanText, topics: covers.topics, body_hash: issueHash(platform, cleanSubject, cleanText, covers.topics), state: 'draft', tested_at: null }
+  const words = { platform, subject: cleanSubject, body: cleanText, topics: covers.topics, body_hash: issueHash(platform, cleanSubject, cleanText, covers.topics), state: 'draft', tested_at: null, begin_at: null }
   const { data, error } = id
     ? await supabase.from('newsletter_sends').update(words).eq('id', id).in('state', ['draft', 'tested']).select('id')
     : await supabase.from('newsletter_sends').insert(words).select('id')
@@ -610,7 +618,7 @@ export async function startIssue({ supabase, id, seen, now = new Date() }: { sup
   // NL6: an issue of any size may begin while there is room for one e-mail; what does not fit goes when room is back.
   const room = roomNow(load.load)
   if (room <= 0) return { kind: 'no-room', back: load.back }
-  const { data, error } = await supabase.from('newsletter_sends').update({ state: 'sending', total, started_at: now.toISOString() }).eq('id', id).eq('state', 'tested').eq('body_hash', issue.body_hash).select('id')
+  const { data, error } = await supabase.from('newsletter_sends').update({ state: 'sending', total, started_at: now.toISOString(), moved_at: now.toISOString(), begin_at: null }).eq('id', id).eq('state', 'tested').eq('body_hash', issue.body_hash).select('id')
   if (error) {
     // The index lets one issue be sent to a site at a time.
     if (errorCode(error) === '23505') return { kind: 'another-running' }
@@ -619,6 +627,28 @@ export async function startIssue({ supabase, id, seen, now = new Date() }: { sup
     return { kind: 'server-error' }
   }
   return (data as unknown[] | null)?.length === 1 ? { kind: 'started', total, now: Math.min(total, room) } : { kind: 'not-tested' }
+}
+
+/** MK2: how soon and how late a time may be set for a send. */
+export const PLAN_SOONEST_MS = 5 * 60 * 1000
+export const PLAN_LATEST_MS = 60 * 24 * HOUR_MS
+
+export type PlanResult = { kind: 'planned'; at: string } | { kind: 'taken-back' } | { kind: 'bad-time' } | { kind: 'not-tested' } | { kind: 'words-moved' } | { kind: 'server-error' }
+
+/** MK2: sets when a tested issue begins by itself (`at`), or takes that time back (null). The same conditions as a start by hand: tested, and the words the asking screen shows. */
+export async function planIssue({ supabase, id, seen, at, now = new Date() }: { supabase: Db; id: string; seen: string; at: Date | null; now?: Date }): Promise<PlanResult> {
+  if (at !== null && !(at.getTime() - now.getTime() >= PLAN_SOONEST_MS && at.getTime() - now.getTime() <= PLAN_LATEST_MS)) return { kind: 'bad-time' }
+  const issue = await readIssue(supabase, id)
+  if (issue === 'error') return { kind: 'server-error' }
+  if (!issue || issue.state !== 'tested') return { kind: 'not-tested' }
+  if (issue.body_hash !== seen) return { kind: 'words-moved' }
+  const { data, error } = await supabase.from('newsletter_sends').update({ begin_at: at?.toISOString() ?? null }).eq('id', id).eq('state', 'tested').eq('body_hash', seen).select('id')
+  if (error) {
+    console.error('admin newsletter time not kept', errorCode(error))
+    reportServerError('admin newsletter time not kept', error, { area: 'admin' })
+    return { kind: 'server-error' }
+  }
+  return (data as unknown[] | null)?.length !== 1 ? { kind: 'not-tested' } : at ? { kind: 'planned', at: at.toISOString() } : { kind: 'taken-back' }
 }
 
 export type StopResult = { kind: 'stopped'; sent: number; total: number } | { kind: 'not-sending' } | { kind: 'server-error' }

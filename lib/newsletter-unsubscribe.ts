@@ -75,9 +75,10 @@ export type UnsubscribeResult = { kind: 'done' } | { kind: 'invalid' } | { kind:
 export async function unsubscribeByToken(supabase: Db, token: unknown, now = new Date()): Promise<UnsubscribeResult> {
   const claim = await verifyUnsubscribeToken(token)
   if (!claim) return { kind: 'invalid' }
+  // MK2: what the reader chose goes with the subscription: who comes back one day begins with everything, and is not held to an old choice in silence.
   const { error } = await supabase
     .from('email_subscribers')
-    .update({ status: 'unsubscribed', unsubscribed_at: now.toISOString(), confirmation_token: null })
+    .update({ status: 'unsubscribed', unsubscribed_at: now.toISOString(), confirmation_token: null, topics: null })
     .eq('id', claim.id)
     .eq('platform', claim.platform)
     .in('status', ['subscribed', 'pending'])

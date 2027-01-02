@@ -41,6 +41,6 @@ describe('held to the code', () => {
   })
   it('the kinds: an issue of the newsletter is the one newsletter; the notices to ourselves are "team"; the rest is waited for', () => {
     const kinds = Object.fromEntries(all.flatMap(f => [...read(f).matchAll(/\bmailDoor\((['"])([a-z]+)\1\)/g)].map(m => [f.replace(getAdminPath(), '[team]'), m[2]])))
-    expect(Object.entries(kinds).filter(([, k]) => k !== 'waited').sort()).toEqual([['app/api/[team]/newsletter/route.ts', 'newsletter'], ['app/api/confirm-subscription/route.ts', 'team'], ['app/api/cron/prune-pending-subscribers/route.ts', 'newsletter'], ['app/api/recruitment/update-candidate/route.ts', 'team'], ['app/api/recruitment/update-employer/route.ts', 'team'], ['lib/provider-alerts.ts', 'team'], ['lib/scholarships-reminder.ts', 'team']]); expect(Object.keys(kinds)).toHaveLength(23)
+    expect(Object.entries(kinds).filter(([, k]) => k !== 'waited').sort()).toEqual([['app/api/[team]/newsletter/route.ts', 'newsletter'], ['app/api/confirm-subscription/route.ts', 'team'], ['app/api/cron/newsletter/route.ts', 'newsletter'], ['app/api/cron/prune-pending-subscribers/route.ts', 'newsletter'], ['app/api/recruitment/update-candidate/route.ts', 'team'], ['app/api/recruitment/update-employer/route.ts', 'team'], ['lib/provider-alerts.ts', 'team'], ['lib/scholarships-reminder.ts', 'team']]); expect(Object.keys(kinds)).toHaveLength(24)
   })
 })

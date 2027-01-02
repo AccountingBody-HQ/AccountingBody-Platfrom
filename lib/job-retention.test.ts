@@ -314,6 +314,7 @@ describe('job retention set-up', () => {
       // TD1A: the adviser's door, every two minutes (it does nothing while the owner's switch is closed).
       { path: '/api/cron/adviser-door', schedule: '*/2 * * * *' },
       { path: '/api/cron/film-pages', schedule: '41 * * * *' },
+      { path: '/api/cron/newsletter', schedule: '9,24,39,54 * * * *' },
     ])
   })
 

@@ -11,7 +11,8 @@
     { "path": "/api/cron/google-indexing", "schedule": "17 8 * * *" },
     { "path": "/api/cron/check-scholarships", "schedule": "23 4 * * *" },
     { "path": "/api/cron/adviser-door", "schedule": "*/2 * * * *" },
-    { "path": "/api/cron/film-pages", "schedule": "41 * * * *" }
+    { "path": "/api/cron/film-pages", "schedule": "41 * * * *" },
+    { "path": "/api/cron/newsletter", "schedule": "9,24,39,54 * * * *" }
   ],
   "headers": [
     {

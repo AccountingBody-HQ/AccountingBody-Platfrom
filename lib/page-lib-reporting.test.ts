@@ -591,10 +591,18 @@ const REPORTING: Record<string, string[]> = {
   'lib/newsletter-send.ts:readIssue': ["reportServerError('admin newsletter issue not read', error, { area: 'admin' })"],
   'lib/newsletter-send.ts:saveIssueDraft': ["reportServerError('admin newsletter draft not kept', error, { area: 'admin' })"],
   'lib/newsletter-send.ts:testIssue': ["reportServerError('admin newsletter test not noted', error, { area: 'admin' })"],
+  'lib/newsletter-send.ts:planIssue': ["reportServerError('admin newsletter time not kept', error, { area: 'admin' })"],
   'lib/newsletter-send.ts:startIssue': ["reportServerError('admin newsletter start not kept', error, { area: 'admin' })"],
   'lib/newsletter-signup.ts:startNewsletterSignup': ["reportServerError('newsletter signup: lookup failed', readError, { area: 'public' })"],
   'lib/newsletter-choices.ts:readChoices': ["reportServerError('newsletter choices: not read', error, { area: 'public' })"],
   'lib/newsletter-choices.ts:saveChoices': ["reportServerError('newsletter choices: not saved', error, { area: 'public' })"],
+  'lib/newsletter-timetable.ts:runNewsletterTimetable': [
+    "reportServerError('newsletter timetable not read', due.error, { area: 'cron' })",
+    "reportServerError('newsletter did not begin at its time', new Error('see the newsletter screen'), { area: 'cron', code: late ? 'late' : begun?.kind })",
+    "reportServerError('newsletter time not taken off', error, { area: 'cron' })",
+    "reportServerError('newsletter timetable not read', open.error, { area: 'cron' })",
+    "reportServerError('newsletter send waits for a person', new Error('see the newsletter screen'), { area: 'cron', code: step.why })",
+  ],
   'lib/newsletter-unsubscribe.ts:unsubscribeByToken': ["reportServerError('unsubscribe: save failed', error, { area: 'public' })"],
   'lib/newsletter-unsubscribe.ts:requestUnsubscribeLink': [
     "reportServerError('unsubscribe request: lookup failed', error, { area: 'public' })",

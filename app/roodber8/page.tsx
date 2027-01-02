@@ -74,7 +74,7 @@ async function getStats() {
     { data: recentSubscribers },
     { data: openHelpRequests },
     { data: pendingFirms },
-    openContactAb, openContactEt, newBriefs, newCandidates, newFirms, reviewFirms, newScholarships, untoldCandidates, untoldFirms, untoldJobs,
+    openContactAb, openContactEt, newBriefs, newCandidates, newFirms, reviewFirms, newScholarships, untoldCandidates, untoldFirms, untoldJobs, sendAsks,
   ] = await reads.all([
     supabase
       .from("contact_submissions")
@@ -107,7 +107,7 @@ async function getStats() {
     // The numbers of "Waiting for you", read beside the lists.
     waitingCount(supabase, "contactAb"), waitingCount(supabase, "contactEt"), waitingCount(supabase, "briefs"), waitingCount(supabase, "candidates"),
     waitingCount(supabase, "firms"), waitingCount(supabase, "firmsReview"), waitingCount(supabase, "scholarships"),
-    waitingCount(supabase, "untoldCandidates"), waitingCount(supabase, "untoldFirms"), waitingCount(supabase, "untoldJobs"),
+    waitingCount(supabase, "untoldCandidates"), waitingCount(supabase, "untoldFirms"), waitingCount(supabase, "untoldJobs"), waitingCount(supabase, "sendAsks"),
   ])
 
   const [providers, content] = await Promise.all([reads.one(getAllProviders(), null), contentWaiting("/roodber8")])
@@ -148,7 +148,7 @@ async function getStats() {
       helpAb: openHelpCount, helpEt: etOpenHelpCount, contactAb: openContactAb.count, contactEt: openContactEt.count,
       briefs: newBriefs.count, candidates: newCandidates.count, firms: newFirms.count, firmsReview: reviewFirms.count,
       jobs: jobsPendingCount, scholarships: newScholarships.count, providersDown: providerDown, keysEnding: keysEnding(),
-      untoldCandidates: untoldCandidates.count, untoldFirms: untoldFirms.count, untoldJobs: untoldJobs.count,
+      untoldCandidates: untoldCandidates.count, untoldFirms: untoldFirms.count, untoldJobs: untoldJobs.count, sendAsks: sendAsks.count,
       ...countsOf(content),
     }, "/roodber8"),
     note: reads.note(),
