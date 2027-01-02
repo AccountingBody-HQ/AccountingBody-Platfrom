@@ -1,3 +1,4 @@
+import { PROVIDER_SOURCES } from '@/lib/provider-rules'
 import type { NormalisedJob } from './normalise'
 import { ACCOUNTING_FINANCE_KEYWORDS, OTHER_TRADE, WIDE_KEYWORDS } from './keywords'
 
@@ -126,10 +127,7 @@ const VALID_EMPLOYMENT_TYPES = new Set([
 const VALID_SENIORITY_LEVELS = new Set([
   'junior', 'mid', 'senior', 'executive', 'director'
 ])
-const VALID_SOURCES = new Set([
-  'employer', 'careerjet', 'adzuna', 'scrape', 'manual', 'jobicy',
-  'reed', 'indeed', 'remotive', 'talent', 'generic', 'generic-rest'
-])
+const VALID_SOURCES: ReadonlySet<string> = new Set(['employer', ...PROVIDER_SOURCES])
 
 // ── Main validate function ─────────────────────────────────────────────────
 export function validate(

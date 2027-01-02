@@ -429,8 +429,8 @@ export default async function ArticlesLibraryPage({
                   Prev
                 </Link>
               ) : (
-                <span className="text-xs font-semibold px-4 py-2 rounded-xl opacity-40 cursor-default"
-                  style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid #1f2937', color: '#94a3b8' }}>
+                <span className="text-xs font-semibold px-4 py-2 rounded-xl cursor-default"
+                  style={{ background: 'transparent', border: '1px solid #1f2937', color: '#8a98b3' }}>
                   Prev
                 </span>
               )}
@@ -458,8 +458,8 @@ export default async function ArticlesLibraryPage({
                   Next
                 </Link>
               ) : (
-                <span className="text-xs font-bold px-4 py-2 rounded-xl opacity-40 cursor-default"
-                  style={{ background: '#0C1A3D', color: '#fff', border: '1px solid #C9982A' }}>
+                <span className="text-xs font-bold px-4 py-2 rounded-xl cursor-default"
+                  style={{ background: 'transparent', border: '1px solid #1f2937', color: '#8a98b3' }}>
                   Next
                 </span>
               )}

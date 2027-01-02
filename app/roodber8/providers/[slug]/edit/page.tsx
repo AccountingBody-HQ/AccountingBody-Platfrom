@@ -1,5 +1,6 @@
 'use client'
 
+import { PROVIDER_SOURCES } from '@/lib/provider-rules'
 import { useState, useEffect } from 'react'
 import { adminFetch } from '@/lib/admin-fetch'
 import { useParams, useRouter } from 'next/navigation'
@@ -386,7 +387,7 @@ export default function EditProviderPage() {
                   onChange={e => setFormData({ ...formData, source_name: e.target.value })}
                   style={inputStyle}
                 />
-                <p style={helperStyle}>Written to jobs.source field (e.g. reed). Defaults to adapter key if blank.</p>
+                <p style={helperStyle}>One of: {PROVIDER_SOURCES.join(', ')}. Left empty, the adapter’s own name is taken.</p>
               </div>
 
               <div>

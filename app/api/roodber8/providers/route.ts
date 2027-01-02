@@ -38,8 +38,9 @@ export async function PATCH(req: NextRequest) {
     return signedOutResponse()
   }
 
-  const body = await req.json() as { slug: string; status: string }
-  const { slug, status } = body
+  // TB1: a request that cannot be read is refused in words, like a wrong one.
+  const body = await req.json().catch(() => null) as { slug?: unknown; status?: unknown } | null
+  const slug = typeof body?.slug === 'string' ? body.slug : '', status = typeof body?.status === 'string' ? body.status : ''
 
   if (!slug || !['active', 'paused'].includes(status)) {
     return Response.json({ error: 'Invalid request' }, { status: 400 })

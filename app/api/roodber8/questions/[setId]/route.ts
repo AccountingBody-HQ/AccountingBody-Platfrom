@@ -85,7 +85,7 @@ export async function PATCH(
     return signedOutResponse()
 
   const { setId } = await params
-  const body = await req.json()
+  const body = (await req.json().catch(() => null)) ?? {}   // TB1: a request that cannot be read is an unknown action, refused below
   const { action } = body
   const supabase = getClient()
 
@@ -302,7 +302,7 @@ export async function DELETE(
     return signedOutResponse()
 
   const { setId } = await params
-  const body = await req.json()
+  const body = (await req.json().catch(() => null)) ?? {}   // TB1: a request that cannot be read is an unknown action, refused below
   const { action, questionId } = body
   const supabase = getClient()
 
@@ -417,7 +417,7 @@ export async function POST(
     return signedOutResponse()
 
   const { setId } = await params
-  const body = await req.json()
+  const body = (await req.json().catch(() => null)) ?? {}   // TB1: a request that cannot be read is an unknown action, refused below
   const supabase = getClient()
 
   // Verify set exists

@@ -85,10 +85,12 @@ export async function POST(
     let existingHashes = new Set<string>()
     if (uniqueHashes.length > 0) {
       const supabase = getSupabase()
-      const { data: existingRows } = await supabase
+      const { data: existingRows, error: existingError } = await supabase
         .from('jobs')
         .select('dedup_hash')
         .in('dedup_hash', uniqueHashes)
+      // TB1: without this read every known job would be called new.
+      if (existingError) return Response.json({ ok: false, error: READ_REFUSED }, { status: 503 })
       existingHashes = new Set((existingRows ?? []).map(r => r.dedup_hash as string))
     }
 

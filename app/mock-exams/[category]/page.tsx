@@ -14,7 +14,9 @@ export const dynamic = 'force-dynamic'
 export async function generateMetadata({ params }: { params: Promise<{ category: string }> }): Promise<Metadata> {
   const { category } = await params
   const cat = await findMockExamSubject(category)
-  const title = cat?.title ?? 'Mock Exam'
+  // An unknown subject is sent on to the list of subjects; until then the page has the list's own name.
+  if (!cat) return { title: 'Mock Exams' }
+  const title = cat.title
   return {
     title: `${title} Mock Exam`,
     description: `Free timed mock exam for ${title}. 50 questions, 75 minutes, 60% pass mark. Unlimited attempts.`,

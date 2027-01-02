@@ -40,6 +40,18 @@ describe('who leaves the list', () => {
     const r = await readReturns({ supabase: base(rows), list: pages([mail('well@x.test', 'delivered', later), mail('worse@x.test', 'bounced', later), mail('angry@x.test', 'opened', later), mail('again@x.test', 'bounced'), mail('before@x.test', 'bounced'), mail('well@x.test', 'bounced'), mail('worse@x.test', 'delivered'), mail('angry@x.test', 'complained')]).list, since: new Date(S), pause: NOPAUSE })
     expect(rows.map(x => x.status)).toEqual(['subscribed', 'bounced', 'subscribed', 'bounced', 'complained']); expect(r).toMatchObject({ off: { bounced: 2, complained: 1 } })
   })
+  it('TB1: a complaint and a bounce keep a day of their own: a yes after the complaint and an e-mail that arrived after the bounce leave the reader on the list', async () => {
+    const day = (h: number) => ({ created_at: `2027-01-01T${h}:00:00Z` }), rows = [row('both@x.test', 'ab', { confirmed_at: '2027-01-01T11:00:00Z' }), row('spam@x.test', 'ab', { confirmed_at: '2027-01-01T11:00:00Z' }), row('gone@x.test', 'ab', { confirmed_at: '2027-01-01T11:00:00Z' })]
+    const r = await readReturns({ supabase: base(rows), since: new Date(S), pause: NOPAUSE, list: pages([mail('both@x.test', 'delivered', day(13)), mail('both@x.test', 'bounced', day(12)), mail('both@x.test', 'complained', day(10)), mail('spam@x.test', 'complained', day(12)), mail('spam@x.test', 'bounced', day(10)), mail('gone@x.test', 'bounced', day(12)), mail('gone@x.test', 'complained', day(10))]).list })
+    expect(rows.map(x => x.status)).toEqual(['subscribed', 'complained', 'bounced']); expect(r).toMatchObject({ off: { bounced: 1, complained: 1 } })
+  })
+  it('TB1: the clock is asked before each request of an address', async () => {
+    for (const asks of [3, 4]) {   // the look at the pages asks it twice, then: before the row, before the yes, before the writing
+      const rows = [row('a@x.test')], clock = vi.spyOn(Date, 'now'); for (let i = 0; i < asks; i++) clock.mockReturnValueOnce(0); clock.mockReturnValue(1_000 + WRITE_MS)
+      const r = await readReturns({ supabase: base(rows), list: pages([mail('a@x.test', 'bounced')]).list, since: new Date(S), deadline: 1_000, pause: NOPAUSE }); clock.mockRestore()
+      expect([r, rows[0].status]).toMatchObject([{ whole: false, off: { bounced: 0 } }, 'subscribed'])
+    }
+  })
   it('PV2: a moment that cannot be read takes nobody off', async () => { const rows = [row('odd@x.test')]; await readReturns({ supabase: base(rows), list: pages([mail('odd@x.test', 'bounced', { created_at: 'yesterday' })]).list, since: new Date(S), pause: NOPAUSE }); expect(rows[0].status).toBe('subscribed') })
   it('the words of the service, and its two ways of writing a moment', () => {
     expect(['delivered', 'opened', 'clicked', 'bounced', 'suppressed', 'complained', 'failed', 'canceled', 'sent', 'queued', 'delivery_delayed', 'something new'].map(cameOf)).toEqual(['delivered', 'delivered', 'delivered', 'bounced', 'bounced', 'complained', 'failed', 'failed', 'waiting', 'waiting', 'waiting', 'waiting'])

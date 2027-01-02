@@ -99,9 +99,19 @@ export function loadAdSense(clientId: string): boolean {
   return true
 }
 
+/**
+ * TB1: an address that a letter of ours gave to one person (to confirm, to change a profile or a listing, to leave the
+ * newsletter). It opens that person's own record, so it is told to nobody: on such a page nothing outside is loaded, whatever
+ * the choice. The choice is kept and counts from the next page on.
+ */
+export function isPersonalAddress(search: string): boolean {
+  const asked = new URLSearchParams(search)
+  return asked.has('token') || asked.has('edit')
+}
+
 /** Apply a choice to this page: only 'accepted' loads anything. */
 export function applyConsent(choice: ConsentChoice | null, ids: ConsentIds) {
-  if (choice !== 'accepted' || typeof window === 'undefined') return
+  if (choice !== 'accepted' || typeof window === 'undefined' || isPersonalAddress(window.location.search)) return
   document.documentElement.setAttribute('data-consent-applied', 'accepted')
   loadGTM(ids.gtmId || '')
   loadAdSense(ids.adsenseId || '')
