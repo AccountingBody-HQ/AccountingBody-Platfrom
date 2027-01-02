@@ -100,7 +100,7 @@ describe('what is written to a post', () => {
     expect(mayEmailEmployer({ source: 'employer', employer_email: ERASED_EMAIL })).toBe(false)
     const words = (employer_email: string) => listingWarnings({ description: 'x'.repeat(300), application_url: 'https://jobs.example.org/a', application_email: null, employer_email, salary_text: 'x', salary_min: 1, salary_max: 2, location_text: 'London', location_country: 'United Kingdom' })
     expect(words(ERASED_EMAIL)).toStrictEqual([]); expect(words('ada@example.com')).toHaveLength(1)
-    expect(readFileSync(join(process.cwd(), 'app/api/jobs/employer/webhook/route.ts'), 'utf8')).toContain('} else if (job && job.employer_email !== ERASED_EMAIL) {')
+    expect(readFileSync(join(process.cwd(), 'app/api/jobs/employer/webhook/route.ts'), 'utf8')).toContain('if (job.employer_email === ERASED_EMAIL ||')
   })
   it('reads every column that it may have to clean', () => {
     for (const column of ['status', 'employer_email', 'employer_name', 'employer_phone', 'application_email', 'description', 'excerpt', 'ai_excerpt', 'admin_notes']) expect(STRIP_COLUMNS.split(', ')).toContain(column)
@@ -165,7 +165,7 @@ describe('7 years from the employer’s last activity (R10, R11)', () => {
   it('NL8: what the policy calls the last activity is written down: an employer\'s own change of a brief, and the day a refund closed a post', () => {
     const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
     expect(read('app/api/recruitment/update-employer/route.ts')).toContain('.update({ ...allowedFields, reviewed_at: new Date().toISOString() })')
-    expect(read('app/api/jobs/employer/webhook/route.ts')).toContain(".update({ payment_status: 'refunded', status: 'closed', closed_at: new Date().toISOString() })")
+    expect(read('lib/jobs.ts')).toContain(".update({ payment_status: 'refunded', status: 'closed', closed_at: now.toISOString() })")
     expect(read('app/privacy-policy/page.tsx')).toContain('which is the day your last post closed (for a post we did not accept, the day you sent it or, if that is later, the day we refunded or closed it), or the last time you sent or changed a brief or we moved it on or answered it.')
   })
   it('the alarm looks as the clean-up does: late for a record left behind, quiet for one that waits, unknown when it cannot be read', async () => {

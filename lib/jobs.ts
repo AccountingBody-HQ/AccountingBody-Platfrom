@@ -2038,6 +2038,36 @@ export async function markJobPaid(
   return data as Job | null // null: this listing does not wait for a payment
 }
 
+/** PW1: the listing that a paid order stands on and that still waits for our look; null when there is none. For a message of the payment service that comes again. */
+export async function getWaitingJobOfOrder(id: string, orderId: string): Promise<Job | null> {
+  const { data, error } = await getSupabase('publicWrite').from('jobs').select(JOB_COLUMNS_ADMIN)
+    .eq('id', id).eq('stripe_payment_intent_id', orderId).eq('status', 'pending_approval').maybeSingle()
+  if (error) throw readProblem('getWaitingJobOfOrder: jobs query failed', error)
+  return data as Job | null
+}
+
+/** PW1: whether a listing was paid by this order, whatever became of it since. */
+export async function isOrderOf(id: string, orderId: string): Promise<boolean> {
+  const { data, error } = await getSupabase('publicWrite').from('jobs').select('id').eq('id', id).eq('stripe_payment_intent_id', orderId).maybeSingle()
+  if (error) throw readProblem('isOrderOf: jobs query failed', error)
+  return data !== null
+}
+
+export type RefundedJob = { employer_email: string; employer_name: string; title: string; company_name: string; platform: Job['platform'] }
+const REFUNDED_COLUMNS = 'employer_email, employer_name, title, company_name, platform'
+
+/** PW1: a refunded order closes the listing it paid for, and no other. `first`: this call closed it; `again`: it was closed by this refund before; null: no listing carries the order. */
+export async function refundJob(id: string, orderId: string, now = new Date()): Promise<{ kind: 'first' | 'again'; job: RefundedJob } | null> {
+  const supabase = getSupabase('publicWrite')
+  const { data, error } = await supabase.from('jobs').update({ payment_status: 'refunded', status: 'closed', closed_at: now.toISOString() })
+    .eq('id', id).eq('stripe_payment_intent_id', orderId).neq('payment_status', 'refunded').select(REFUNDED_COLUMNS).maybeSingle()
+  if (error) throw readProblem('refundJob: update failed', error)
+  if (data) return { kind: 'first', job: data as RefundedJob }
+  const before = await supabase.from('jobs').select(REFUNDED_COLUMNS).eq('id', id).eq('stripe_payment_intent_id', orderId).eq('payment_status', 'refunded').maybeSingle()
+  if (before.error) throw readProblem('refundJob: jobs query failed', before.error)
+  return before.data ? { kind: 'again', job: before.data as RefundedJob } : null
+}
+
 // Best-effort engagement counters. These use a read-then-write pattern
 // rather than an atomic SQL increment (supabase-js has no raw-expression
 // update helper without an RPC), so under heavy concurrent traffic two

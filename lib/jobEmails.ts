@@ -1,3 +1,4 @@
+import { checkEmailSend } from '@/lib/email-check'
 import type { CreateEmailResponse } from 'resend'
 import { mailDoor } from '@/lib/mail-door'
 import type { Job } from '@/lib/jobs'
@@ -76,7 +77,7 @@ function jobSummaryTable(job: Pick<Job, 'title' | 'company_name' | 'location_tex
 
 // ── Employer: listing received, under review ──────────────────────────
 
-export async function sendJobConfirmationEmail(job: Job, manageToken: string): Promise<void> {
+export async function sendJobConfirmationEmail(job: Job, manageToken: string, once?: string): Promise<boolean> {
   const brand = brandFor(job.platform)
   const firstName = job.employer_name.split(' ')[0]
   const html = wrapEmail(
@@ -93,17 +94,17 @@ export async function sendJobConfirmationEmail(job: Job, manageToken: string): P
      <p style="color:#475569;font-size:14px;line-height:1.7;margin:0;">If you have any questions in the meantime, simply reply to this email.</p>`
   )
 
-  await getResend().emails.send({
+  return checkEmailSend(await getResend().emails.send({
     from: `${brand.name} <noreply@accountingbody.com>`,
     to: job.employer_email,
     subject: 'Your job listing is being reviewed — ' + brand.name,
     html,
-  })
+  }, once ? { idempotencyKey: once } : undefined), 'employer listing received', Boolean(once))
 }
 
 // ── Admin: new listing pending approval ───────────────────────────────────
 
-export async function sendAdminJobNotificationEmail(job: Job): Promise<void> {
+export async function sendAdminJobNotificationEmail(job: Job, once?: string): Promise<boolean> {
   const brand = brandFor(job.platform)
   const reviewUrl = `${siteUrl(brand)}/${getAdminPath()}/jobs?status=pending_approval`
   const html = wrapEmail(
@@ -115,12 +116,12 @@ export async function sendAdminJobNotificationEmail(job: Job): Promise<void> {
      <a href="${reviewUrl}" style="display:inline-block;background:${brand.color};color:#fff;font-weight:700;font-size:14px;padding:12px 24px;border-radius:8px;text-decoration:none;">Review in admin panel</a>`
   )
 
-  await getResend().emails.send({
+  return checkEmailSend(await getResend().emails.send({
     from: `${brand.name} <noreply@accountingbody.com>`,
     to: adminEmail(),
     subject: `New job listing pending approval — ${withoutLineBreaks(job.title)} at ${withoutLineBreaks(job.company_name)}`,
     html,
-  })
+  }, once ? { idempotencyKey: once } : undefined), 'team listing received', Boolean(once))
 }
 
 // ── Employer: listing approved and live ────────────────────────────────────────

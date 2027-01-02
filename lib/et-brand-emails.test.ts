@@ -26,13 +26,15 @@ vi.mock('resend', () => ({
 vi.mock('@/lib/report-error', () => ({ reportServerError: () => {} }))
 vi.mock('@sentry/nextjs', () => ({ captureException: () => {}, captureMessage: () => {} }))
 vi.mock('@/lib/jobEmails', () => ({
-  sendJobConfirmationEmail: async () => {},
-  sendAdminJobNotificationEmail: async () => {},
+  sendJobConfirmationEmail: async () => true,
+  sendAdminJobNotificationEmail: async () => true,
 }))
 vi.mock('@/lib/jobs', () => ({
   getJobByManageToken: async () => ({ ...state.job, status: 'active' }),
   closeJobByManageToken: async () => ({ ...state.job, status: 'closed' }),
   markJobPaid: async () => null,
+  // PW1: the refund's write stands in lib/jobs.ts (its columns are held in lib/e1g-payment.test.ts).
+  refundJob: async () => ({ kind: 'first', job: state.job }),
 }))
 vi.mock('@/lib/supabase-server', () => ({
   getServerSupabase: () => ({
@@ -80,7 +82,7 @@ async function withdraw() {
 }
 
 async function refund() {
-  const raw = JSON.stringify({ meta: { custom_data: { job_id: JOB.id } } })
+  const raw = JSON.stringify({ meta: { custom_data: { job_id: JOB.id } }, data: { id: 4242, attributes: { status: 'refunded' } } })
   const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(WEBHOOK_TEST_VALUE), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
   const signature = Array.from(new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(raw))))
     .map((b) => b.toString(16).padStart(2, '0'))
@@ -146,12 +148,6 @@ describe('listing-withdrawn e-mail', () => {
 const refundBody = '<p>Dear Sam,</p><p>Your payment for the listing "Senior Accountant" at Example Ltd has been refunded, and the listing has been closed.</p><p>If you believe this is an error, please contact us.</p>'
 
 describe('refund e-mail', () => {
-  it('reads the job platform with the refunded row', async () => {
-    state.job = withPlatform(['et'])
-    await refund()
-    expect(state.selects).toEqual(['employer_email, employer_name, title, company_name, platform'])
-  })
-
   it('uses the EthioTax sender name for an EthioTax job; address, subject and body unchanged', async () => {
     state.job = withPlatform(['et'])
     await refund()
