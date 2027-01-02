@@ -98,7 +98,8 @@ function TrustPanel({ brand, isEthioTax }: { brand: string; isEthioTax: boolean 
   )
 }
 
-export default function HireTalentClient({ isEthioTax: isEthioTaxProp }: { isEthioTax: boolean }) {
+/** `link`: the word of the e-mail's link in the page's address, read on the server: the page is drawn with it from the start (HY1: the browser drew another page than the server had). */
+export default function HireTalentClient({ isEthioTax: isEthioTaxProp, link = null }: { isEthioTax: boolean; link?: string | null }) {
   const isEthioTax = isEthioTaxProp
   const brand = isEthioTax ? '#1A4731' : '#0C1A3D'
   const platformName = isEthioTax ? 'EthioTax' : 'Accounting Body'
@@ -110,12 +111,7 @@ export default function HireTalentClient({ isEthioTax: isEthioTaxProp }: { isEth
     start_date: '', must_haves: '', nice_to_haves: '', role_description: '',
     jurisdiction: '', _h: '',
   })
-  const [status, setStatus] = useState<'idle'|'loading'|'success'|'error'|'confirmed'|'cancelled'|'invalid'|'linkRetry'>(() => {
-    if (typeof window !== 'undefined') {
-      return briefLinkStatus(new URLSearchParams(window.location.search).get('brief'))
-    }
-    return 'idle'
-  })
+  const [status, setStatus] = useState<'idle'|'loading'|'success'|'error'|'confirmed'|'cancelled'|'invalid'|'linkRetry'>(() => briefLinkStatus(link))
   const [fieldErrors, setFieldErrors] = useState<Record<string,boolean>>({})
   const [errorAttempt, setErrorAttempt] = useState(0)
   const ids = useFormIds()

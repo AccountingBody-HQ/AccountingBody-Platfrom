@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic"
 export const fetchCache = "force-no-store"
 
 import { NextRequest, NextResponse } from "next/server"
-import { Resend } from "resend"
+import { mailDoor } from "@/lib/mail-door"
 import { getServerSupabase } from "@/lib/supabase-server"
 import { checkEmailSend } from "@/lib/email-check"
 import { escapeHtml, withoutLineBreaks } from "@/lib/html-escape"
@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
 
 // The button of that page.
 export async function POST(req: NextRequest) {
-  const resend = new Resend(process.env.RESEND_API_KEY)
+  const resend = mailDoor("waited")
   const supabase = getServerSupabase("publicWrite")
   const { token } = await pressedFields(req, ["token"])
   const found = await find(token)

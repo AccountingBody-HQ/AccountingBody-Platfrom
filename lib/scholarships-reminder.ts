@@ -4,7 +4,7 @@
 // listings and the reasons in the admin screen's own words, and says where to
 // go ("Admin → Scholarships"); it never carries the admin address, a link
 // into the admin area, or anything about a visitor.
-import { Resend } from 'resend'
+import { mailDoor } from '@/lib/mail-door'
 import { AB_BRAND_NAME } from '@/lib/brand'
 import { checkEmailSend } from '@/lib/email-check'
 import { escapeHtml } from '@/lib/html-escape'
@@ -83,7 +83,7 @@ const ALREADY_TAKEN = new Set(['invalid_idempotent_request', 'concurrent_idempot
  */
 export const sendReminder: SendMail = async (mail, day) => {
   try {
-    const resend = new Resend(process.env.RESEND_API_KEY)
+    const resend = mailDoor('team')
     const message = {
       from: `${AB_BRAND_NAME} <noreply@accountingbody.com>`,
       to: process.env.ADMIN_EMAIL || 'info@accountingbody.com',

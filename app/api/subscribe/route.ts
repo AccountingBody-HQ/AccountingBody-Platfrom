@@ -1,7 +1,7 @@
 import { UNREADABLE_BODY_TEXT, postedBody } from "@/lib/form-body"
 import { isEmailShape } from "@/lib/email-shape"
 import { NextRequest, NextResponse } from "next/server"
-import { Resend } from "resend"
+import { mailDoor } from "@/lib/mail-door"
 import { getServerSupabase } from "@/lib/supabase-server"
 import { errorCode, newsletterFormSource, personCheckRefusal, startNewsletterSignup } from "@/lib/newsletter-signup"
 import { EMAIL_NOT_ACCEPTED_TEXT, CONFIRMATION_EMAIL_FAILED_TEXT, SERVER_PROBLEM_TEXT } from "@/lib/message-rules"
@@ -13,7 +13,7 @@ import { reportServerError } from "@/lib/report-error"
 // see personCheckRefusal).
 
 export async function POST(req: NextRequest) {
-  const resend = new Resend(process.env.RESEND_API_KEY)
+  const resend = mailDoor("waited")
   try {
     const body = await postedBody(req)
     if (!body) return NextResponse.json({ error: UNREADABLE_BODY_TEXT }, { status: 400 })

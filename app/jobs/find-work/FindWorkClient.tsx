@@ -123,7 +123,8 @@ function TrustPanel({ brand, isEthioTax }: { brand: string; isEthioTax: boolean 
   )
 }
 
-export default function FindWorkClient({ isEthioTax: isEthioTaxProp }: { isEthioTax: boolean }) {
+/** `link`: the word of the e-mail's link in the page's address, read on the server: the page is drawn with it from the start (HY1: the browser drew another page than the server had). */
+export default function FindWorkClient({ isEthioTax: isEthioTaxProp, link = null }: { isEthioTax: boolean; link?: string | null }) {
   const isEthioTax = isEthioTaxProp
   const brand = isEthioTax ? '#1A4731' : '#0C1A3D'
   const platformName = isEthioTax ? 'EthioTax' : 'Accounting Body'
@@ -139,12 +140,7 @@ export default function FindWorkClient({ isEthioTax: isEthioTaxProp }: { isEthio
   const [languages, setLanguages] = useState<string[]>([])
   const [termsAgreed, setTermsAgreed] = useState(false)
   const [dataConsent, setDataConsent] = useState(false)
-  const [status, setStatus] = useState<'idle'|'loading'|'success'|'error'|'verified'|'already'|'invalid'|'linkRetry'>(() => {
-    if (typeof window !== 'undefined') {
-      return verifyLinkStatus(new URLSearchParams(window.location.search).get('verified'))
-    }
-    return 'idle'
-  })
+  const [status, setStatus] = useState<'idle'|'loading'|'success'|'error'|'verified'|'already'|'invalid'|'linkRetry'>(() => verifyLinkStatus(link))
   const [fieldErrors, setFieldErrors] = useState<Record<string, boolean>>({})
   const [errorAttempt, setErrorAttempt] = useState(0)
   const ids = useFormIds()

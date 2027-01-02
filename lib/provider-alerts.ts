@@ -1,4 +1,4 @@
-import { Resend } from 'resend'
+import { mailDoor } from '@/lib/mail-door'
 import { getServerSupabase } from './supabase-server'
 import type { JobProvider } from './providers'
 import { reportServerError } from './report-error'
@@ -7,16 +7,10 @@ import { errorCode } from './recycle-bin'
 import { goldOn } from '@/lib/email-colours'
 import { escapeHtml } from '@/lib/html-escape'
 
-// Every other Resend call site in this codebase instantiates the client
-// inline — grep across lib/ and app/ turns up 15+ separate
-// `new Resend(process.env.RESEND_API_KEY)` calls, no shared wrapper.
-// lib/jobEmails.ts is the one existing shared email module, but every
-// export in it is Job-listing-specific (branded HTML, manage-listing
-// links, the `Job` type) and none of it fits a provider-ops alert.
-// Following the established repo-wide convention here rather than
-// building a second, competing email abstraction.
-function getResend(): Resend {
-  return new Resend(process.env.RESEND_API_KEY)
+// The mail service is reached through the one door (lib/mail-door.ts). lib/jobEmails.ts is about job listings, and none of it
+// fits an alert to ourselves, so this file keeps its own small letter.
+function getResend() {
+  return mailDoor('team')
 }
 
 // Used only by provider ingestion.

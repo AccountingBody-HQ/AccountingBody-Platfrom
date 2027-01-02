@@ -15,8 +15,8 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export default async function FindWorkPage() {
-  const headersList = await headers()
+export default async function FindWorkPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> } = {}) {
+  const headersList = await headers(), { verified } = (await searchParams) ?? {}
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
-  return <FindWorkClient isEthioTax={isEthioTax} />
+  return <FindWorkClient isEthioTax={isEthioTax} link={typeof verified === 'string' ? verified : null} />
 }

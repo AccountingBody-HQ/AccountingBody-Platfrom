@@ -2,6 +2,7 @@ import { headers } from 'next/headers'
 import type { Metadata } from 'next'
 import FreelancingPathwaysClient from './FreelancingPathwaysClient'
 import { ownerCanonical } from '@/lib/canonical'
+import { freelancingLinkWord } from '@/lib/freelancing-pathway'
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -11,8 +12,8 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export default async function FreelancingPathwaysPage() {
+export default async function FreelancingPathwaysPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> } = {}) {
   const headersList = await headers()
   const isEthioTax  = headersList.get('x-et-platform') === 'ethiotax'
-  return <FreelancingPathwaysClient isEthioTax={isEthioTax} />
+  return <FreelancingPathwaysClient isEthioTax={isEthioTax} link={freelancingLinkWord(await searchParams)} />
 }

@@ -11,8 +11,8 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export default async function HireTalentPage() {
-  const headersList = await headers()
+export default async function HireTalentPage({ searchParams }: { searchParams?: Promise<Record<string, string | string[] | undefined>> } = {}) {
+  const headersList = await headers(), { brief } = (await searchParams) ?? {}
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
-  return <HireTalentClient isEthioTax={isEthioTax} />
+  return <HireTalentClient isEthioTax={isEthioTax} link={typeof brief === 'string' ? brief : null} />
 }

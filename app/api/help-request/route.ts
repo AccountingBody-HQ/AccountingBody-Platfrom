@@ -1,6 +1,6 @@
 import { HELP_FIELDS, UNREADABLE_BODY_TEXT, cleanFields, postedBody } from '@/lib/form-body'
 import { NextRequest, NextResponse } from 'next/server'
-import { Resend } from 'resend'
+import { mailDoor } from '@/lib/mail-door'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { checkEmailSend } from '@/lib/email-check'
 import { EMAIL_NOT_ACCEPTED_TEXT, HUMAN_CHECK_FAILED_TEXT, MESSAGE_NOT_IN_WORDS_TEXT, SERVER_PROBLEM_TEXT, isMessageInWords, isMessageTooShort, messageTooShortText } from '@/lib/message-rules'
@@ -15,7 +15,7 @@ import { CONSENT_REFUSED_TEXT, CONSENT_TERMS_ADDRESS, checkConsent, consentTimeT
 import { goldOn } from '@/lib/email-colours'
 
 export async function POST(req: NextRequest) {
-  const resend = new Resend(process.env.RESEND_API_KEY)
+  const resend = mailDoor('waited')
   const supabase = getServerSupabase('publicWrite')
 
   try {

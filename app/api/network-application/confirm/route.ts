@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { Resend } from 'resend'
+import { mailDoor } from '@/lib/mail-door'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { checkRead } from '@/lib/db-check'
 import { checkEmailSend } from '@/lib/email-check'
@@ -112,7 +112,7 @@ export async function POST(req: NextRequest) {
 
     // The address is confirmed, so the two e-mails below only tell the team and acknowledge; a failed
     // send is logged and the applicant still sees the confirmed message.
-    const resend = new Resend(process.env.RESEND_API_KEY)
+    const resend = mailDoor('waited')
     const name = row.contact_name || row.firm_name || 'Applicant'
     try {
       checkEmailSend(await resend.emails.send(networkTeamNotice(brand, row)), 'network application team notification')

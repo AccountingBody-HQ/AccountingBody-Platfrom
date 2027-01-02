@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { isAuthenticated, signedOutResponse } from "@/lib/admin-auth"
-import { Resend } from "resend"
+import { mailDoor } from "@/lib/mail-door"
 import { getServerSupabase } from "@/lib/supabase-server"
 import { generateReferenceNumber, generateProfileToken } from "@/lib/profileUtils"
 import { reportServerError } from "@/lib/report-error"
@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
     return signedOutResponse()
   }
   try {
-    const resend = new Resend(process.env.RESEND_API_KEY)
+    const resend = mailDoor("waited")
     // PA1: one press, one call. The state is saved and the person is told here; who is told is read from the record.
     // `again` sends the e-mail of a decision once more (it had failed): the state, the number and the link stay.
     const { id, status, again } = await req.json() as { id?: unknown; status?: unknown; again?: unknown }

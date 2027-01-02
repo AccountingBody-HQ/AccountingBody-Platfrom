@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
-import { Resend } from 'resend'
+import { mailDoor } from '@/lib/mail-door'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { checkEmailSend } from '@/lib/email-check'
 import { HUMAN_CHECK_FAILED_TEXT, SERVER_PROBLEM_TEXT } from '@/lib/message-rules'
@@ -19,7 +19,7 @@ export const runtime = 'nodejs'
 // random token and answered with ONE e-mail: the link that confirms the address. The team is told and
 // the acknowledgement is sent by the link's own route, once the button on the link's page is pressed.
 export async function POST(req: NextRequest) {
-  const resend = new Resend(process.env.RESEND_API_KEY)
+  const resend = mailDoor('waited')
   const supabase = getServerSupabase('publicWrite')
 
   try {

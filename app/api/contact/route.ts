@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { Resend } from 'resend'
+import { mailDoor } from '@/lib/mail-door'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { getContactBrand, contactPlatformValue } from '@/lib/contact-brand'
 import { checkEmailSend } from '@/lib/email-check'
@@ -12,7 +12,7 @@ import { errorCode, startNewsletterSignup } from '@/lib/newsletter-signup'
 import { goldOn } from '@/lib/email-colours'
 
 export async function POST(req: NextRequest) {
-  const resend = new Resend(process.env.RESEND_API_KEY)
+  const resend = mailDoor('waited')
   const supabase = getServerSupabase('publicWrite')
 
   try {

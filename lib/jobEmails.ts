@@ -1,4 +1,5 @@
-import { Resend, type CreateEmailResponse } from 'resend'
+import type { CreateEmailResponse } from 'resend'
+import { mailDoor } from '@/lib/mail-door'
 import type { Job } from '@/lib/jobs'
 import { AB_BRAND_NAME, ET_BRAND_NAME, isEthioTaxJobPlatform } from '@/lib/brand'
 import { getAdminPath } from '@/lib/middleware-logic'
@@ -34,8 +35,8 @@ function siteUrl(brand: Brand): string {
   return `https://${brand.domain}`
 }
 
-function getResend(): Resend {
-  return new Resend(process.env.RESEND_API_KEY)
+function getResend() {
+  return mailDoor('waited')
 }
 
 function adminEmail(): string {
