@@ -4,7 +4,7 @@
 // database row when it is opened. The change happens only when the visitor
 // presses the button (POST /api/unsubscribe).
 import type { Metadata } from 'next'
-import { verifyUnsubscribeToken } from '@/lib/newsletter-tokens'
+import { choicesUrl, verifyUnsubscribeToken } from '@/lib/newsletter-tokens'
 import { getRequestBrand } from '@/lib/brand-server'
 import UnsubscribeForms, { type UnsubscribeMode } from './UnsubscribeForms'
 
@@ -23,7 +23,11 @@ export default async function UnsubscribePage({
 }) {
   const { token } = await searchParams
   const raw = typeof token === 'string' ? token : ''
-  const mode: UnsubscribeMode = !raw ? 'request' : (await verifyUnsubscribeToken(raw)) ? 'link' : 'bad-link'
+  const claim = raw ? await verifyUnsubscribeToken(raw) : null
+  const mode: UnsubscribeMode = !raw ? 'request' : claim ? 'link' : 'bad-link'
+  // MK1: who holds the link to leave may also stay and choose; only the address inside this site is taken from the link.
+  const own = claim ? new URL(await choicesUrl(claim.id, claim.platform)) : null
+  const choices = own ? own.pathname + own.search : ''
   const { isEthioTax } = await getRequestBrand()
-  return <UnsubscribeForms mode={mode} token={mode === 'link' ? raw : ''} isEthioTax={isEthioTax} />
+  return <UnsubscribeForms mode={mode} token={mode === 'link' ? raw : ''} isEthioTax={isEthioTax} choices={choices} />
 }

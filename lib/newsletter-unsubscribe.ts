@@ -15,9 +15,10 @@
 import { createHash } from 'node:crypto'
 import { checkEmailSend } from './email-check'
 import { reportServerError } from './report-error'
+import { escapeHtml } from './html-escape'
 import { type ContactBrand } from './contact-brand'
 import { NEWSLETTER_SENDER, errorCode, findSubscriber, newsletterBrand, newsletterEmailHtml, type NewsletterMailer } from './newsletter-signup'
-import { unsubscribeUrl, verifyUnsubscribeToken, type NewsletterPlatform } from './newsletter-tokens'
+import { choicesUrl, unsubscribeUrl, verifyUnsubscribeToken, type NewsletterPlatform } from './newsletter-tokens'
 import type { getServerSupabase } from './supabase-server'
 
 type Db = ReturnType<typeof getServerSupabase>
@@ -58,14 +59,14 @@ export function clearUnsubscribeLimits(): void {
   addressWindows.clear()
 }
 
-export function unsubscribeLinkEmailHtml(brand: ContactBrand, url: string): string {
+export function unsubscribeLinkEmailHtml(brand: ContactBrand, url: string, choices: string): string {
   return newsletterEmailHtml({
     brand,
     heading: 'Unsubscribe from our e-mails.',
     textHtml: 'Click below to stop receiving our newsletter e-mails.',
     buttonLabel: 'Unsubscribe',
     buttonUrl: url,
-    small: 'If you did not ask for this, you can ignore this e-mail and nothing will change.',
+    small: 'Or stay on the list and <a href="' + escapeHtml(choices) + '" style="color:#64748b;">choose what we send you</a>. If you did not ask for this, you can ignore this e-mail and nothing will change.',
   })
 }
 
@@ -122,7 +123,7 @@ export async function requestUnsubscribeLink({
       from: brand.name + ' <' + NEWSLETTER_SENDER + '>',
       to: email.trim(),
       subject: 'Your unsubscribe link - ' + brand.name,
-      html: unsubscribeLinkEmailHtml(brand, await unsubscribeUrl(row.id, platform)),
+      html: unsubscribeLinkEmailHtml(brand, await unsubscribeUrl(row.id, platform), await choicesUrl(row.id, platform)),
     })
     checkEmailSend(sendResult, 'unsubscribe link')
   } catch (error) {

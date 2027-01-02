@@ -130,8 +130,8 @@ describe('the newsletter screen', () => {
     // NL6: a send that waits for room says when room returns (the route's time), in the calm colour; the question says how many go now.
     expect(screen).toContain("if (WAITS.includes(d.why)) router.refresh(); setSaid({ words: stopWords(d.why, d.sent, now.total, d.back ?? null, d.failed), bad: !WAITS.includes(d.why) })")
     expect(screen).toContain("const WAITS: readonly Why[] = ['day', 'quota', 'month', 'busy']")
-    expect(screen).toContain('window.confirm(askToSend(subject.trim(), total, site, free))')
-    expect(screen).toContain('You get this e-mail because you subscribed. Unsubscribe')
+    expect(screen).toContain('window.confirm(askToSend(subject.trim(), total, site, free, covers))')
+    expect(screen).toContain('You get this e-mail because you subscribed. Choose what we send you or unsubscribe.')
     expect(screen).not.toMatch(/confirmed your subscription/)
     const route = readFileSync('app/api/roodber8/newsletter/route.ts', 'utf8')
     expect(route).toContain("if (result.kind === 'no-room') return say(ISSUE_WORDS.noRoom(result.back), 409)")
@@ -146,7 +146,7 @@ describe('the newsletter screen', () => {
     // The loop of batches ends at its next answer once a stop was asked, and says nothing over the stop's own words.
     expect(screen).toContain('if (stopAsked.current) return')
     // After the end of a send, and after a stop, the form is a new issue.
-    expect(screen).toContain("const fresh = () => { setId(null); setHash(null); setTested(false); setSubject(''); setText('') }")
+    expect(screen).toContain("const fresh = () => { setId(null); setHash(null); setTested(false); setSubject(''); setText(''); setTicked([...TOPICS]) }")
     // The send names the words on this screen; the step over names how many were done.
     expect(screen).toContain("post({ action: 'start', id, seen: hash })")
     expect(screen).toContain("...(first ? { at: now.sent + now.failed, ...(of.who ? { who: of.who } : {}) } : {})")
@@ -247,7 +247,7 @@ describe('the newsletter screen', () => {
     // The time is London's, in summer too.
     expect(ISSUE_WORDS.noRoom('2027-07-01T06:00:00.000Z')).toContain('Room begins to return about Thu 1 Jul, 07:00 (London).')
     expect(JSON.stringify(ISSUE_WORDS)).not.toMatch(/fits on no day|costs money/)
-    expect(ISSUE_WORDS.nobody).toBe('This site has no confirmed subscriber, so there is nobody to write to.')
+    expect(ISSUE_WORDS.nobody).toBe('No confirmed subscriber of this site gets this issue, so there is nobody to write to.')
     expect(JSON.stringify(ISSUE_WORDS)).not.toContain('with a recorded confirmation')
   })
   it('the preview and the e-mail fall into parts by one rule, and the page file gives Next only what a page may give', () => {
