@@ -49,7 +49,7 @@ describe('SP2: the security check waits for somebody', () => {
     const s = read('components/PersonCheck.tsx'); expect(s).toContain("const NEAR = ['pointerenter', 'pointerdown', 'focusin'] as const"); expect(s).toContain('if (form) for (const sign of NEAR) form.addEventListener(sign, near)\n    else begin.current()'); expect(s).toMatch(/token\(\) \{\s*begin\.current\(\)/)
   })
   it('a choice made elsewhere, or before the page\'s code came, counts here', () => {
-    const n = read('components/CookieConsent.tsx'); expect(n).toContain("if (stored === 'declined') clearGoogleCookies()"); expect(n).toContain('if (e.key === CONSENT_KEY) elsewhere()'); expect(n).toContain('if (e.persisted) elsewhere()'); expect(n).toContain('if (thirdPartyLoaded()) window.location.reload()')
+    const n = read('components/CookieConsent.tsx'); expect(n).toContain("if (stored === 'declined') clearGoogleCookies()"); expect(n).toContain('if (e.key === CONSENT_KEY) elsewhere()'); expect(n).toContain('if (e.persisted) elsewhere()'); expect(n).toContain('if (typed.current) { cleanDue.current = true; denyGoogle() } else window.location.reload()'); expect(n).toContain('if (cleanDue.current) window.location.reload()')
   })
 })
 

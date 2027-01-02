@@ -434,20 +434,20 @@ export default function HireTalentClient({ isEthioTax: isEthioTaxProp, link = nu
                         <label htmlFor={ids.id('role_description')} className="block text-sm font-semibold mb-2" style={errLabel('role_description')}>Role Description <span aria-hidden="true">*</span></label>
                         {fieldErrors.role_description && <p id={ids.errId('role_description')} className="text-xs font-semibold mb-1" style={{ color: '#88671c' }}>Please describe the role.</p>}
                         <p className="text-xs text-slate-500 mb-2">Describe the role, responsibilities, and what success looks like.</p>
-                        <textarea id={ids.id('role_description')} aria-required="true" {...fe('role_description')} rows={6} value={form.role_description} onChange={e => { setForm({...form, role_description: e.target.value}); if (e.target.value.trim()) setFieldErrors(p => ({...p, role_description: false})) }}
+                        <textarea translate="no" id={ids.id('role_description')} aria-required="true" {...fe('role_description')} rows={6} value={form.role_description} onChange={e => { setForm({...form, role_description: e.target.value}); if (e.target.value.trim()) setFieldErrors(p => ({...p, role_description: false})) }}
                           className="w-full border rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent"
                           placeholder="e.g. We are looking for an experienced accountant to manage month-end close, prepare management accounts, and liaise with external auditors..."
                           style={errStyle('role_description')} />
                       </div>
                       <div>
                         <label htmlFor={ids.id('must_haves')} className="block text-sm font-semibold text-navy-950 mb-2">Must-Have Requirements</label>
-                        <textarea id={ids.id('must_haves')} rows={3} value={form.must_haves} onChange={e => setForm({...form, must_haves: e.target.value})}
+                        <textarea translate="no" id={ids.id('must_haves')} rows={3} value={form.must_haves} onChange={e => setForm({...form, must_haves: e.target.value})}
                           className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent"
                           placeholder="e.g. ACCA qualified, 5+ years experience, UK tax knowledge" />
                       </div>
                       <div>
                         <label htmlFor={ids.id('nice_to_haves')} className="block text-sm font-semibold text-navy-950 mb-2">Nice-to-Have</label>
-                        <textarea id={ids.id('nice_to_haves')} rows={2} value={form.nice_to_haves} onChange={e => setForm({...form, nice_to_haves: e.target.value})}
+                        <textarea translate="no" id={ids.id('nice_to_haves')} rows={2} value={form.nice_to_haves} onChange={e => setForm({...form, nice_to_haves: e.target.value})}
                           className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent"
                           placeholder="e.g. Experience with Xero, knowledge of Ethiopian business law" />
                       </div>

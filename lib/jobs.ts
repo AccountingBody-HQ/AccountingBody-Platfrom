@@ -2053,6 +2053,13 @@ export async function isOrderOf(id: string, orderId: string): Promise<boolean> {
   return data !== null
 }
 
+/** FN1: whether a listing still waits for its payment: a refund that comes before the message of its own payment. */
+export async function waitsForPayment(id: string): Promise<boolean> {
+  const { data, error } = await getSupabase('publicWrite').from('jobs').select('id').eq('id', id).eq('status', 'pending_payment').maybeSingle()
+  if (error) throw readProblem('waitsForPayment: jobs query failed', error)
+  return data !== null
+}
+
 export type RefundedJob = { employer_email: string; employer_name: string; title: string; company_name: string; platform: Job['platform'] }
 const REFUNDED_COLUMNS = 'employer_email, employer_name, title, company_name, platform'
 

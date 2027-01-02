@@ -145,7 +145,7 @@ describe('PRIV-3 S3: job-seeker tick and biography hint', () => {
     expect(src).toMatch(/data_consent: +dataConsent,/)
     // the hint, directly under the textarea, in the form's help-text classes
     expect(count(src, `<p className="text-sm text-slate-500">${HINT}</p>`)).toBe(1)
-    const textarea = src.indexOf('<textarea aria-labelledby={ids.id(\'biography\')}')
+    const textarea = src.indexOf('<textarea translate="no" aria-labelledby={ids.id(\'biography\')}')
     const close = src.indexOf('/>', textarea)
     const hint = src.indexOf(HINT)
     expect(textarea).toBeGreaterThan(-1)

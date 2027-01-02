@@ -355,7 +355,7 @@ export default function AuditAssurancePage() {
                 </div>
                 <div>
                   <label htmlFor={ids.id('message')} className="block text-sm font-semibold text-gray-800 mb-1.5">Tell us about your situation <span aria-hidden="true">*</span></label>
-                  <textarea id={ids.id('message')} required rows={5} value={form.message}
+                  <textarea translate="no" id={ids.id('message')} required rows={5} value={form.message}
                     onChange={e => setForm({ ...form, message: e.target.value })}
                     className="w-full border border-gray-200 rounded-xl px-4 py-3 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#1A4731] focus:border-transparent transition-all resize-none"
                     placeholder="Please describe what type of audit or assurance you need, your organisation type, country and any specific requirements or deadlines..." />

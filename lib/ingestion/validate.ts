@@ -1,6 +1,6 @@
 import { PROVIDER_SOURCES } from '@/lib/provider-rules'
 import type { NormalisedJob } from './normalise'
-import { ACCOUNTING_FINANCE_KEYWORDS, OTHER_TRADE, OTHER_TRADE_OUTRIGHT, WIDE_KEYWORDS } from './keywords'
+import { ACCOUNTING_FINANCE_KEYWORDS, OTHER_TRADE, OTHER_TRADE_OUTRIGHT, OUR_ROLE, WIDE_KEYWORDS } from './keywords'
 
 export interface ValidationResult {
   valid: NormalisedJob[]
@@ -76,6 +76,9 @@ function weigh(title: string, description: string): RelevanceExplanation {
   const titleMatches = found(title), descriptionMatches = found(description), strong = (list: string[]) => list.filter(k => !isWide(k)).length
   const say = (relevant: boolean, decidedBy: RelevanceExplanation['decidedBy']) => ({ relevant, titleMatches, descriptionMatches, decidedBy })
   const plain = normaliseForMatching(title)
+  // FN1: the role stands before a dash, a bracket or a bar; what follows is the employer, the team or the place.
+  const first = normaliseForMatching(title.split(/\s[-–—|]\s|[(|:,]/)[0] ?? '').replace(/\blegal cashier/g, 'accounts clerk').replace(/\bsolicitor\W?s?\W? accounts\b/g, 'accounts')
+  if (OUR_ROLE.test(first) && !OTHER_TRADE.test(first) && !OTHER_TRADE_OUTRIGHT.test(first)) return say(true, 'title')
   if (OTHER_TRADE_OUTRIGHT.test(plain)) return say(false, 'none')
   if (titleMatches.some(k => !isWide(k) || TITLE_DECIDES.has(k))) return say(true, 'title')
   // A firm's "Tax Account Manager" looks after clients' tax; an "Account Manager" of any other firm sells. So with its technicians.

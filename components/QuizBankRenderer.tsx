@@ -469,7 +469,7 @@ export default function QuizBankRenderer({ data, onScore }: Props) {
             {/* ── WRITING TYPE ───────────────────────────────────── */}
             {q.type === 'writing' && (
               <div className="space-y-3">
-                <textarea
+                <textarea translate="no"
                   aria-labelledby={stemId}
                   rows={5}
                   value={writing[q.id] ?? ''}

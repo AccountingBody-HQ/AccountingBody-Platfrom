@@ -606,7 +606,7 @@ export type StartResult =
   | { kind: 'server-error' }
 
 /** Begins the sending of an issue whose words were tested. `seen`: the fingerprint of the words on the asking screen. It counts the confirmed subscribers now; the 24 hours' room decides how many go at once. */
-export async function startIssue({ supabase, id, seen, now = new Date() }: { supabase: Db; id: string; seen: string; now?: Date }): Promise<StartResult> {
+export async function startIssue({ supabase, id, seen, now = new Date(), due = false }: { supabase: Db; id: string; seen: string; now?: Date; /** FN1: for the timetable: only while its time still stands and has come (it may have been taken back a moment ago). */ due?: boolean }): Promise<StartResult> {
   const issue = await readIssue(supabase, id)
   if (issue === 'error') return { kind: 'server-error' }
   if (!issue || issue.state !== 'tested' || issue.body_hash !== issueHash(issue.platform, issue.subject, issue.body, keptTopics(issue.topics))) return { kind: 'not-tested' }
@@ -618,7 +618,8 @@ export async function startIssue({ supabase, id, seen, now = new Date() }: { sup
   // NL6: an issue of any size may begin while there is room for one e-mail; what does not fit goes when room is back.
   const room = roomNow(load.load)
   if (room <= 0) return { kind: 'no-room', back: load.back }
-  const { data, error } = await supabase.from('newsletter_sends').update({ state: 'sending', total, started_at: now.toISOString(), moved_at: now.toISOString(), begin_at: null }).eq('id', id).eq('state', 'tested').eq('body_hash', issue.body_hash).select('id')
+  const begin = supabase.from('newsletter_sends').update({ state: 'sending', total, started_at: now.toISOString(), moved_at: now.toISOString(), begin_at: null }).eq('id', id).eq('state', 'tested').eq('body_hash', issue.body_hash)
+  const { data, error } = await (due ? begin.lte('begin_at', now.toISOString()) : begin).select('id')
   if (error) {
     // The index lets one issue be sent to a site at a time.
     if (errorCode(error) === '23505') return { kind: 'another-running' }

@@ -30,7 +30,7 @@ describe('the form that comes back takes the focus', () => {
     const own = ['accounting-bookkeeping/page', 'audit-assurance/page', 'business-consulting/page', 'financial-planning-advisory/page', 'payroll-services/page', 'tax-filing-compliance/page', 'company-formation/_client', '_service-page-client'].map((f) => `app/get-help/${f}.tsx`)
     for (const f of [...own, 'app/global-payroll/[slug]/page.tsx']) {
       expect(read(f), f).toContain("  useFocusOnReturn(status === 'success', ids.id('message'))\n")
-      expect(read(f), f).toMatch(/<textarea id=\{ids\.id\('message'\)\}/)
+      expect(read(f), f).toMatch(/<textarea translate="no" id=\{ids\.id\('message'\)\}/)
     }
     expect(read('app/contact/ContactForm.tsx')).toContain("  useFocusOnReturn(formState === 'success', 'message')\n")
   })

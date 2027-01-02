@@ -3,7 +3,7 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { londonField, londonMoment } from './london-time'
-import { ISSUE_DAY_ALLOWANCE, issueHash, planIssue, saveIssueDraft } from './newsletter-send'
+import { ISSUE_DAY_ALLOWANCE, issueHash, planIssue, saveIssueDraft, sendIssueBatch } from './newsletter-send'
 import { IN_A_WINDOW_MS, RUN_MS, STEPS_MOST, TOO_LATE_MS, runNewsletterTimetable } from './newsletter-timetable'
 import { NO_PAUSE, U, mailer, people, store, type Row } from './newsletter-testkit'
 
@@ -69,6 +69,28 @@ describe('the run of the timetable', () => {
     expect(await run(s, m)).toMatchObject({ sent: 2, ended: 1, asks: 0 }); expect(s.data.newsletter_sends[0]).toMatchObject({ state: 'sent', sent: 2, failed: 1 })
     const all = store({ newsletter_sends: [sending({ total: 20 })], email_subscribers: people(20) }), none = mailer(() => true)
     expect(await run(all, none)).toMatchObject({ sent: 0, asks: 1 }); expect(all.data.newsletter_sends[0]).toMatchObject({ state: 'sending', failed: STEPS_MOST }); expect(told.filter(t => t.startsWith('newsletter'))).toEqual(['newsletter send waits for a person (refused)'])
+  })
+  it('FN1: what waits for a person waits in the next run too, stands in "Waiting for you", and goes on after her press', async () => {
+    const s = store({ newsletter_sends: [sending({ total: 20 })], email_subscribers: people(20) }), none = mailer(() => true); let now = NOW
+    await run(s, none, () => now); const asked = none.asked.length
+    for (const quarter of [1, 2, 30]) { now = new Date(NOW.getTime() + quarter * 900_000); expect(await run(s, none, () => now)).toMatchObject({ sent: 0, asks: 1 }) }
+    expect([none.asked.length, s.data.newsletter_sends[0].failed, s.data.newsletter_sends[0].moved_at]).toEqual([asked, STEPS_MOST, null])
+    const { waitingCount } = await import('./waiting-counts'); expect((await waitingCount(s.supabase, 'sendAsks')).count).toBe(1)
+    const good = mailer(); await sendIssueBatch({ supabase: s.supabase, resend: good.resend, issue: s.data.newsletter_sends[0] as never, clock: () => now, pause: NO_PAUSE })
+    expect(s.data.newsletter_sends[0]).toMatchObject({ state: 'sent', sent: 20 - STEPS_MOST }); expect((await waitingCount(s.supabase, 'sendAsks')).count).toBe(0)
+  })
+  it('FN1: an issue that waits for room keeps its time, however long it waits; a site that was down for so long takes it off', async () => {
+    const s = store({ newsletter_sends: [issue()], email_subscribers: people(3), newsletter_send_hours: [{ issue_id: U + '0990', hour: ago(3_600_000), sent: ISSUE_DAY_ALLOWANCE }] }), m = mailer(); let now = NOW
+    for (let quarter = 0; quarter < 88; quarter++) { now = new Date(NOW.getTime() + quarter * 900_000); expect(await run(s, m, () => now)).toMatchObject({ begun: 0, late: 0 }) }
+    expect(s.data.newsletter_sends[0].begin_at).toBeTruthy(); now = new Date(NOW.getTime() + 25 * 3_600_000); expect(await run(s, m, () => now)).toMatchObject({ begun: 1, sent: 3, ended: 1 })
+    const down = store({ newsletter_sends: [issue({ moved_at: ago(TOO_LATE_MS + 1000), begin_at: ago(2 * TOO_LATE_MS) })], email_subscribers: people(3) }); expect(await run(down, m)).toMatchObject({ begun: 0, late: 1 }); expect(down.data.newsletter_sends[0].begin_at).toBeNull()
+  })
+  it('FN1: a time taken back, or moved, in the very moment of a run does not begin, and nothing is told', async () => {
+    for (const begin_at of [null, new Date(NOW.getTime() + 3_600_000).toISOString()]) {
+      const s = store({ newsletter_sends: [issue()], email_subscribers: people(3) }), m = mailer()
+      const db = new Proxy(s.supabase as object, { get: (o, k) => k === 'from' ? (t: string) => { if (t === 'email_subscribers') s.data.newsletter_sends[0].begin_at = begin_at; return (o as { from: (t: string) => unknown }).from(t) } : Reflect.get(o, k) })
+      expect(await run({ ...s, supabase: db as typeof s.supabase }, m)).toMatchObject({ begun: 0, late: 0, sent: 0 }); expect(s.data.newsletter_sends[0]).toMatchObject({ state: 'tested', begin_at }); expect([m.sent, told]).toEqual([[], []])
+    }
   })
   it('an e-mail that was on its way long ago is a question for a person: nothing is sent', async () => {
     const s = store({ newsletter_sends: [sending({ pending_id: U + '0001', pending_at: ago(21 * 3_600_000) })], email_subscribers: people(3) }), m = mailer()

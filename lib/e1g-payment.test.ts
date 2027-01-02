@@ -55,15 +55,27 @@ describe('a paid order', () => {
     expect([went(), w.reports]).toEqual([[], []])
   })
   it('a database that does not answer is not "done": the message is wanted again', async () => {
-    w.down = true; expect(await send()).toBe(500); expect([w.mails, w.reports]).toEqual([[], ['payment notice failed']])
+    w.down = true; expect(await send()).toBe(500); expect([w.mails, w.reports]).toEqual([[], ['payment notice failed [4242]']])
     w.down = false; expect(await send()).toBe(200); expect(w.rows[0].payment_status).toBe('paid')
   })
   it('money for a listing that waits for none, or that names none, is told to a person with the order, and changes nothing', async () => {
     for (const rows of [[listing({ status: 'active', stripe_payment_intent_id: '4100' })], [listing({ status: 'active' })], []]) {
-      Object.assign(w, { rows, reports: [] }); const before = JSON.stringify(rows); expect(await send()).toBe(200)
-      expect([JSON.stringify(w.rows), w.mails, w.reports]).toEqual([before, [], ['payment for a listing that waits for none [4242.11111111]']])
+      Object.assign(w, { rows, reports: [], mails: [] }); w.keys.clear(); const before = JSON.stringify(rows); expect(await send()).toBe(200)
+      expect([JSON.stringify(w.rows), w.mails, w.reports]).toEqual([before, [{ to: 'team@example.com', key: 'money/payment-for-a-listing-that-waits-for-none/4242' }], ['payment for a listing that waits for none [4242.11111111]']])
     }
     w.reports = []; expect(await send('order_created', {}, 7, null)).toBe(200); expect(w.reports).toEqual(['payment that names no listing [7.]'])
+  })
+})
+
+describe('FN1: money that a person has to look at', () => {
+  it('each order has a letter of its own, once; one that did not go has the message sent again', async () => {
+    w.rows = [listing({ status: 'active' })]; for (const id of [51, 52, 52]) expect(await send('order_created', {}, id)).toBe(200)
+    expect(w.mails.map(m => m.key)).toEqual([51, 52].map(n => `money/payment-for-a-listing-that-waits-for-none/${n}`)); expect(new Set(went())).toEqual(new Set(['team@example.com']))
+    w.refuse = 'team@example.com'; expect(await send('order_created', {}, 53)).toBe(500); w.refuse = ''; expect(await send('order_created', {}, 53)).toBe(200); expect(w.mails).toHaveLength(3)
+  })
+  it('a refund that comes before its payment is asked for again until the payment is in, and then closes the listing', async () => {
+    expect(await send('order_refunded')).toBe(500); expect(w.rows[0]).toMatchObject({ status: 'pending_payment', payment_status: 'pending' }); expect(w.mails.map(m => m.key)).toEqual(['money/refund-before-its-payment/4242'])
+    expect(await send()).toBe(200); expect(w.rows[0].payment_status).toBe('paid'); expect(await send('order_refunded')).toBe(200); expect(w.rows[0]).toMatchObject({ status: 'closed', payment_status: 'refunded' })
   })
 })
 
@@ -79,7 +91,7 @@ describe('a refunded order', () => {
     w.rows = [paid({ stripe_payment_intent_id: '4100' })]; expect(await send('order_refunded')).toBe(200)
     expect(w.rows[0].status).toBe('active')
     w.rows = [paid()]; expect(await send('order_refunded', { status: 'partial_refund' })).toBe(200); expect(w.rows[0].status).toBe('active')
-    expect([w.mails, w.reports]).toEqual([[], ['refund for a listing that does not carry its order [4242.11111111]', 'part of a payment refunded [4242.11111111]']])
+    expect(w.reports).toEqual(['refund for a listing that does not carry its order [4242.11111111]', 'part of a payment refunded [4242.11111111]']); expect(went()).toEqual(['team@example.com', 'team@example.com'])
   })
   it('an e-mail that did not go and a database that does not answer are asked for again; an erased employer is not written to', async () => {
     w.rows = [paid()]; w.refuse = 'hr@example.com'; expect(await send('order_refunded')).toBe(500); w.refuse = ''; expect(await send('order_refunded')).toBe(200); expect(went()).toEqual(['hr@example.com'])

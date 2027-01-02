@@ -149,6 +149,11 @@ describe('WL1: a personal address is not told by a detour either', () => {
       const m = await freshModule(); m.applyConsent('accepted', { gtmId: 'GTM-X', adsenseId: '' }); expect([b.scripts.length, doc.referrer]).toEqual([1, answer]); vi.unstubAllGlobals()
     }
   })
+  it('FN1: Google\'s code that cannot be taken out at once is told to keep nothing more, in the one form it reads', async () => {
+    const b = fakeBrowser(); const m = await freshModule(); m.denyGoogle(); const [said] = b.window.dataLayer as unknown[]
+    expect(Object.prototype.toString.call(said)).toBe('[object Arguments]')
+    expect(Array.from(said as ArrayLike<unknown>)).toEqual(['consent', 'update', { analytics_storage: 'denied', ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied' }])
+  })
   it('a step back onto a personal page: the word is held back from everybody after us, and the page is fetched anew; other steps go on', async () => {
     for (const [loaded, search, held] of [[true, '?token=abc', true], [true, '?q=vat', false], [false, '?token=abc', false]] as const) {
       const b = fakeBrowser(), heard: [string, (e: Event) => void, boolean][] = []; Object.assign(b.window, { location: { hostname: 'x.test', search }, __gtm_loaded: loaded, addEventListener: (k: string, f: (e: Event) => void, c: boolean) => heard.push([k, f, c]), removeEventListener: () => {} })

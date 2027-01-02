@@ -856,13 +856,13 @@ describe('job route reporting', () => {
     const calls = source.match(/reportServerError\(.*\)$/gm) ?? []
     expect(calls).toHaveLength(count)
     // PW1: one helper names the order and the listing's first signs; every label it is given is fixed words too.
-    const told = file.endsWith('webhook/route.ts') ? [...source.matchAll(/tellAPerson\(([^,]+), orderId/g)].map(m => m[1]).filter(l => l !== 'label: string') : []
+    const told = file.endsWith('webhook/route.ts') ? [...source.matchAll(/tellAPerson\(('[^']+'), '[^']+', orderId/g)].map(m => m[1]) : []
     for (const label of told) expect(label).toMatch(/^'[a-z ]+'$/)
-    if (file.endsWith('webhook/route.ts')) expect(told).toHaveLength(5)
+    if (file.endsWith('webhook/route.ts')) expect(told).toHaveLength(6)
     for (const call of calls) {
       if (told.length > 0 && call === "reportServerError(label, new Error(label), { area: 'public', code: orderAndListing })") continue
       expect(call).toMatch(
-        /^reportServerError\('[a-z ]+', (err|reapErr|new Error\('[a-z ]+'\)), \{ area: '(cron|ingest|public)'(, code: (platform|errorCode\(err\)))? \}\)$/,
+        /^reportServerError\('[a-z ]+', (err|reapErr|new Error\('[a-z ]+'\)), \{ area: '(cron|ingest|public)'(, code: (platform|errorCode\(err\))|, \.\.\.\(order \? \{ code: order \} : \{\}\))? \}\)$/,
       )
     }
     expect(source).not.toContain('@sentry/nextjs')

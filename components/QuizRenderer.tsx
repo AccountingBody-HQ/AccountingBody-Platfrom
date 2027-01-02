@@ -557,7 +557,7 @@ function QuestionItem({ entry, index, submitted, answers, writing, revealed, set
           {q.writing?.prompt && (
             <p className="text-sm text-slate-600 mb-3 italic">{q.writing.prompt}</p>
           )}
-          <textarea
+          <textarea translate="no"
             aria-labelledby={stemId}
             rows={5}
             value={writing[id] ?? ''}

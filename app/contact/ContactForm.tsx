@@ -159,7 +159,7 @@ export default function ContactForm({ isEthioTax = false }: { isEthioTax?: boole
                 <label htmlFor="message" className="block text-xs font-semibold text-navy-950 mb-1.5 uppercase tracking-wide">
                   Message <span className="text-red-700" aria-hidden="true">*</span>
                 </label>
-                <textarea id="message" name="message" required rows={6} placeholder="How can we help you?"
+                <textarea translate="no" id="message" name="message" required rows={6} placeholder="How can we help you?"
                   className="w-full px-4 py-3 rounded-lg border border-slate-300 text-sm text-navy-950 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent transition resize-none" />
               </div>
               <div className="flex items-start gap-3 bg-slate-50 rounded-lg p-4 border border-slate-200">

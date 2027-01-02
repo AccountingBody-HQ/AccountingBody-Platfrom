@@ -136,7 +136,7 @@ export default function HireTalentManageClient({ isEthioTax: isEthioTaxProp }: {
             Update your hiring brief
           </h1>
           {referenceNumber && (
-            <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginTop: 8 }}>Reference: {referenceNumber}</p>
+            <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: 14, marginTop: 8 }}>Reference: <span translate="no">{referenceNumber}</span></p>
           )}
         </div>
       </div>
@@ -187,19 +187,19 @@ export default function HireTalentManageClient({ isEthioTax: isEthioTaxProp }: {
               <h2 className="font-display text-xl" style={{ color: brand }}>Role Details</h2>
               <div>
                 <label htmlFor={ids.id('role_description')} className="block text-sm font-semibold mb-2" style={{ color: brand }}>Role Description</label>
-                <textarea id={ids.id('role_description')} value={form.role_description} onChange={e => setForm({...form, role_description: e.target.value})}
+                <textarea translate="no" id={ids.id('role_description')} value={form.role_description} onChange={e => setForm({...form, role_description: e.target.value})}
                   rows={6} className="w-full border rounded-lg px-4 py-3 text-sm resize-none" style={{ borderColor: '#e2e8f0' }}
                   placeholder="Describe the role, responsibilities, and what success looks like." />
               </div>
               <div>
                 <label htmlFor={ids.id('must_haves')} className="block text-sm font-semibold mb-2" style={{ color: brand }}>Must-Haves</label>
-                <textarea id={ids.id('must_haves')} value={form.must_haves} onChange={e => setForm({...form, must_haves: e.target.value})}
+                <textarea translate="no" id={ids.id('must_haves')} value={form.must_haves} onChange={e => setForm({...form, must_haves: e.target.value})}
                   rows={3} className="w-full border rounded-lg px-4 py-3 text-sm resize-none" style={{ borderColor: '#e2e8f0' }}
                   placeholder="Non-negotiable requirements." />
               </div>
               <div>
                 <label htmlFor={ids.id('nice_to_haves')} className="block text-sm font-semibold mb-2" style={{ color: brand }}>Nice-to-Haves</label>
-                <textarea id={ids.id('nice_to_haves')} value={form.nice_to_haves} onChange={e => setForm({...form, nice_to_haves: e.target.value})}
+                <textarea translate="no" id={ids.id('nice_to_haves')} value={form.nice_to_haves} onChange={e => setForm({...form, nice_to_haves: e.target.value})}
                   rows={3} className="w-full border rounded-lg px-4 py-3 text-sm resize-none" style={{ borderColor: '#e2e8f0' }}
                   placeholder="Desirable but not essential." />
               </div>

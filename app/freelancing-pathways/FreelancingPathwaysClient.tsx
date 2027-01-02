@@ -414,7 +414,7 @@ function FreelancingForm({ isEthioTax, brand, link }: { isEthioTax: boolean; bra
               Tell us about your background and why you are interested in freelancing. What services could you offer? What kind of clients would you like to work with? Minimum 30 words.
             </p>
             {fieldErrors.biography && <p id={ids.errId('biography')} className="text-xs font-semibold" style={{ color: '#88671c' }}>Please write at least 30 words about your background and freelancing interest.</p>}
-            <textarea aria-labelledby={ids.id('biography')} aria-required="true" {...fe('biography')} rows={7} value={form.biography}
+            <textarea translate="no" aria-labelledby={ids.id('biography')} aria-required="true" {...fe('biography')} rows={7} value={form.biography}
               onChange={e => { setForm({...form, biography: e.target.value}); if (e.target.value.trim().split(/\s+/).length >= 30) setFieldErrors(p => ({...p, biography: false})) }}
               className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent"
               placeholder="e.g. I am an ACCA-qualified accountant currently working full-time in industry. I am interested in taking on bookkeeping and tax clients on the side to build my own practice over time..." />

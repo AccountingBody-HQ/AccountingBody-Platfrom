@@ -565,7 +565,7 @@ export default function JoinNetworkPage() {
                     {fieldErrors.about && (
                       <p id={ids.errId('about')} className="text-xs font-semibold" style={{ color: '#88671c' }}>Please complete this field to continue.</p>
                     )}
-                    <textarea aria-labelledby={ids.id('about')} aria-required="true" {...fe('about')} rows={5} value={form.about} onChange={(e) => { setForm({ ...form, about: e.target.value }); if (e.target.value.trim()) setFieldErrors(prev => ({ ...prev, about: false })) }}
+                    <textarea translate="no" aria-labelledby={ids.id('about')} aria-required="true" {...fe('about')} rows={5} value={form.about} onChange={(e) => { setForm({ ...form, about: e.target.value }); if (e.target.value.trim()) setFieldErrors(prev => ({ ...prev, about: false })) }}
                       className="w-full border border-slate-200 rounded-lg px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent"
                       placeholder={applicantType === 'firm'
                         ? (isEthioTaxBrand

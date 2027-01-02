@@ -310,7 +310,7 @@ export default function PostAJobClient({ isEthioTax }: { isEthioTax: boolean }) 
                   </select>
                 </Field>
                 <Field label="Job description" required htmlFor={ids.id('description')}>
-                  <textarea id={ids.id('description')} aria-required="true" {...inv('description')} className={inputClass} rows={8} value={form.description}
+                  <textarea translate="no" id={ids.id('description')} aria-required="true" {...inv('description')} className={inputClass} rows={8} value={form.description}
                     onChange={e => update('description', e.target.value)}
                     placeholder="Describe the role, responsibilities and what makes it a great opportunity..." />
                   <p className="text-xs mt-1" style={{ color: descriptionOk ? '#15803d' : '#475569' }}>

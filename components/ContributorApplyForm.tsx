@@ -290,7 +290,7 @@ export default function ContributorApplyForm() {
       <div className={`${BOX} space-y-4`}>
         <h2 className="font-display text-xl text-navy-950">Why you would like to contribute</h2>
         {label('about', 'Tell us a little about yourself and the topics you know', true)}{err('about', 'Please complete this field to continue.')}
-        <textarea id={ids.id('about')} aria-required="true" {...fe('about')} rows={5} value={form.about}
+        <textarea translate="no" id={ids.id('about')} aria-required="true" {...fe('about')} rows={5} value={form.about}
           onChange={e => set('about', e.target.value)} className={INPUT}
           placeholder="e.g. I have studied Ethiopian tax law and would like to help explain payroll rules for small businesses." />
       </div>

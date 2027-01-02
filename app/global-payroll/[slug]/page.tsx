@@ -275,7 +275,7 @@ export default function GlobalPayrollServicePage() {
                 </div>
                 <div>
                   <label htmlFor={ids.id('message')} className="block text-sm font-semibold text-navy-950 mb-1.5">Tell us about your requirements <span aria-hidden="true">*</span></label>
-                  <textarea id={ids.id('message')} required rows={5} value={form.message}
+                  <textarea translate="no" id={ids.id('message')} required rows={5} value={form.message}
                     onChange={(e) => setForm({ ...form, message: e.target.value })}
                     className="w-full border border-slate-200 rounded-lg px-4 py-2.5 text-sm text-navy-950 focus:outline-none focus:ring-2 focus:ring-navy-950 focus:border-transparent transition-all resize-none"
                     placeholder="Please describe your situation — countries involved, employee headcount, current setup, and any relevant deadlines..." />
