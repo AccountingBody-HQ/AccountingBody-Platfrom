@@ -34,6 +34,9 @@ describe('RL2: a title that names our work and another trade', () => {
     it(`SM1, ${t}: ours`, () => { expect(isRelevantByText(t, ANY)).toBe(true) })
   for (const t of ['Account Lead', 'Key Account Specialist', 'Account Supervisor', 'Account Coordinator', 'Clinical Coding Auditor', 'Environmental Health Auditor', 'Health and Safety Lead Auditor', 'ISO 9001 Auditor', 'ISO 27001 Lead Auditor', 'Sales Manager for Accountants', 'Recruiter for Finance Managers'])
     it(`SM1, ${t}: another trade`, () => { expect([isRelevantByText(t, ANY), isRelevantByText(t, SELLS)]).toEqual([false, false]) })
+  for (const t of ['Energy Sector Senior Auditor', 'Energy - Senior Auditor', 'Food Group Auditor', 'Clinical Services Graduate Auditor', 'Account Payable Clerk', 'Account Receivable Specialist', 'Senior Account Payable Officer'])
+    it(`WR1, ${t}: ours`, () => { expect(isRelevantByText(t, ANY)).toBe(true) })
+  for (const t of ['Quality Management Systems Auditor', 'Food Hygiene Auditor', 'Clinical Trials Auditor', 'ISO 9001:2015 Lead Auditor']) it(`WR1, ${t}: another trade`, () => { expect(isRelevantByText(t, ANY)).toBe(false) })
   it('SM1: "Account Specialist" says nothing of our work by itself: its description decides', () => { expect([isRelevantByText('Account Specialist', ANY), isRelevantByText('Account Specialist', FIN)]).toEqual([false, true]) })
   it('no word of the taxonomy that names accounting or finance is called another trade outright', () => { expect(ACCOUNTING_FINANCE_KEYWORDS.filter(k => !WIDE_KEYWORDS.has(k) && OTHER_TRADE_OUTRIGHT.test(k))).toEqual([]) })
   it('the team\'s second look never reaches an employer\'s own listing', () => {

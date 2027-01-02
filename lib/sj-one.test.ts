@@ -678,8 +678,9 @@ describe('G6 vercel.json', () => {
       { path: '/api/cron/adviser-door', schedule: '*/2 * * * *' },
       { path: '/api/cron/film-pages', schedule: '41 * * * *' },
       { path: '/api/cron/newsletter', schedule: '9,24,39,54 * * * *' },
+      { path: '/api/cron/waiting-reminder', schedule: '12 8 * * 1-5' },
     ])
-    expect(read('vercel.json')).toContain('    { "path": "/api/cron/similar-jobs", "schedule": "4 3 * * *" },\n    { "path": "/api/cron/google-indexing", "schedule": "17 8 * * *" },\n    { "path": "/api/cron/check-scholarships", "schedule": "23 4 * * *" },\n    { "path": "/api/cron/adviser-door", "schedule": "*/2 * * * *" },\n    { "path": "/api/cron/film-pages", "schedule": "41 * * * *" },\n    { "path": "/api/cron/newsletter", "schedule": "9,24,39,54 * * * *" }\n  ],')
+    expect(read('vercel.json')).toContain('    { "path": "/api/cron/similar-jobs", "schedule": "4 3 * * *" },\n    { "path": "/api/cron/google-indexing", "schedule": "17 8 * * *" },\n    { "path": "/api/cron/check-scholarships", "schedule": "23 4 * * *" },\n    { "path": "/api/cron/adviser-door", "schedule": "*/2 * * * *" },\n    { "path": "/api/cron/film-pages", "schedule": "41 * * * *" },\n    { "path": "/api/cron/newsletter", "schedule": "9,24,39,54 * * * *" },\n    { "path": "/api/cron/waiting-reminder", "schedule": "12 8 * * 1-5" }\n  ],')
   })
 
   it('the headers block is exactly as on main (fingerprint pinned at fb4d411)', () => {

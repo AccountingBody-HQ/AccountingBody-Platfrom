@@ -90,6 +90,11 @@ describe('the run of the timetable', () => {
     for (let hour = 0; hour < 47; hour += 5) { now = new Date(NOW.getTime() + hour * 3_600_000); expect(await run(s, m, () => now)).toMatchObject({ begun: 0, late: 0, asks: 1 }) }
     now = new Date(NOW.getTime() + WAIT_MOST_MS); expect(await run(s, m, () => now)).toMatchObject({ begun: 0, late: 1 }); expect(s.data.newsletter_sends[1]).toMatchObject({ state: 'tested', begin_at: null }); expect([m.sent, told]).toEqual([[], ['newsletter did not begin at its time (late)']])
   })
+  it('WR1: behind a healthy send that needs more than two days an issue keeps its time, and begins when the send has ended', async () => {
+    const s = store({ newsletter_sends: [issue(), issue({ id: U + '0902' })], email_subscribers: people(ISSUE_DAY_ALLOWANCE * 3 + 5) }), m = mailer(); let now = NOW, late = 0
+    for (let hour = 0; hour <= 24 * 9; hour += 3) { now = new Date(NOW.getTime() + hour * 3_600_000); const r = await run(s, m, () => now); if (r.kind === 'done') late += r.late }
+    expect([late, s.data.newsletter_sends.map(r => r.state), m.sent.length, told]).toEqual([0, ['sent', 'sent'], 2 * (ISSUE_DAY_ALLOWANCE * 3 + 5), []])
+  })
   it('SM1: a new time that a person sets in the moment of a late run stands', async () => {
     const s = store({ newsletter_sends: [issue({ begin_at: ago(TOO_LATE_MS + 1000) })], email_subscribers: people(3) }), fresh = new Date(NOW.getTime() + 3_600_000).toISOString(); let asked = 0
     const db = new Proxy(s.supabase as object, { get: (o, k) => k === 'from' ? (t: string) => { if (t === 'newsletter_sends' && ++asked === 2) s.data.newsletter_sends[0].begin_at = fresh; return (o as { from: (t: string) => unknown }).from(t) } : Reflect.get(o, k) })

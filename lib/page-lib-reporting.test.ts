@@ -728,6 +728,7 @@ const REPORTING: Record<string, string[]> = {
 
 // Log lines that stay log lines, with the reason.
 const LOG_ONLY: Record<string, string> = {
+  'lib/waiting-reminder.ts:overdueNow': 'the run reports once which kinds were not read, and the letter says so',
   'lib/cache-guard.ts:refresh': 'the last good value is served; without one the problem goes to the reader, which reports',
   'lib/adapters/adzuna.ts:fetch': 'some search words failed and the run goes on; when all fail the run fails and reports',
   'lib/ingestion/validate.ts:validate': 'a job refused for its data',

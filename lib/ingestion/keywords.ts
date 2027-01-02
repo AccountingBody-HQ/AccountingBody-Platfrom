@@ -332,8 +332,8 @@ export const OTHER_TRADE_OUTRIGHT = new RegExp('\\b(?:' + [
   'software (?:account|sales|test\\w*|architect|support|implementation)', 'engineer', 'developer', 'devops', 'programmer', 'architect', 'data scientist', 'machine learning', 'scrum',
   'recruiter', 'recruitment (?:consultant|manager|partner|coordinator|resourcer|specialist|advis[eo]r|lead)', 'talent acquisition', 'solicitor', 'lawyer', 'paralegal', 'attorney', 'legal counsel', 'nurse', 'teacher', 'driver',
   // FN1: auditors and compliance officers of other things than money
-  // (SM1: with up to two words between, "Clinical Coding Auditor", "Health and Safety Lead Auditor"; an internal or external auditor in such a trade is ours.)
-  '(?:night|food|safety|environmental|clinical|energy|quality|iso)(?: (?!internal|external|financial|finance|statutory|tax|it|and)\\S+){0,2} audit(?:or|ors|ing)?', 'quality (?:assurance|control|management)', 'food safety',
+  // (SM1, WR1: also with words of that trade between: "Clinical Coding Auditor", "Health and Safety Lead Auditor", "ISO 27001 Lead Auditor". A senior, internal or group auditor in such a trade is ours.)
+  '(?:night|food|safety|environmental|clinical|energy|quality|iso)(?: (?:lead|coding|health|hygiene|safety|environmental|quality|compliance|management|systems?|assurance|control|trials?|[\\d:-]+)){0,3} audit(?:or|ors|ing)?', 'quality (?:assurance|control|management)', 'food safety',
   '(?:trade|fleet|building|fire|gas|electrical|housing|vehicle|transport|technical|environmental|site|health and safety) compliance',
 ].join('|') + ')\\b', 'i')
 
