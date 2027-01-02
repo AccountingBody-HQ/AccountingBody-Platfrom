@@ -1,6 +1,7 @@
 // The owner's switch of the adviser's door (TD1A; lib/adviser-door/door.ts) and the last acts that came through it.
-// GET: { open, changedAt, acts }. POST { open: true | false }: opens or closes the door. Only the signed-in owner comes here;
-// the door itself has no act that changes this.
+// GET: the state of both switches, the last acts and what was approved. POST { open: true | false }: opens or closes the door;
+// closing it puts the second switch off too. POST { approveJobs: true | false } (DS1): whether the adviser may approve employers'
+// listings; it goes on only while the door is open. Only the signed-in owner comes here; the door itself has no act that changes either.
 import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
 import { readDoor } from '@/lib/adviser-door/state'
@@ -24,13 +25,21 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   if (!(await isAuthenticated(req))) return signedOutResponse()
   const body: unknown = await req.json().catch(() => null)
-  const open = typeof body === 'object' && body !== null && !Array.isArray(body) && Object.keys(body).length === 1 ? (body as Record<string, unknown>).open : undefined
-  if (typeof open !== 'boolean') return reply({ error: W.notChanged }, 400)
-  const changed = await getServerSupabase('admin').from('adviser_door').update({ open, changed_at: new Date().toISOString() }).eq('id', 1).select('id')
+  const one = typeof body === 'object' && body !== null && !Array.isArray(body) && Object.keys(body).length === 1 ? body as Record<string, unknown> : {}
+  const { open, approveJobs } = one, at = new Date().toISOString(), table = () => getServerSupabase('admin').from('adviser_door')
+  if (typeof open !== 'boolean' && typeof approveJobs !== 'boolean') return reply({ error: W.notChanged }, 400)
+  if (approveJobs === true) {
+    const door = await readDoor()
+    if (!door) return reply({ error: W.notRead }, 500)
+    if (!door.open) return reply({ error: W.openFirst }, 409)
+  }
+  const changed = typeof open === 'boolean'
+    ? await table().update({ open, changed_at: at, ...(open ? {} : { may_approve_jobs: false, may_approve_changed_at: at }) }).eq('id', 1).select('id')
+    : await table().update({ may_approve_jobs: approveJobs, may_approve_changed_at: at }).eq('id', 1).select('id')
   if (changed.error || !Array.isArray(changed.data) || changed.data.length !== 1) {
     reportServerError('admin adviser door not changed', changed.error ?? new Error('no row was changed'), { area: 'admin', code: changed.error ? errorCode(changed.error) : 'none' })
     return reply({ error: W.notChanged }, 500)
   }
   const door = await readDoor()
-  return door ? reply({ ...door, message: open ? W.opened : W.shut }) : reply({ error: W.notRead }, 500)
+  return door ? reply({ ...door, message: typeof open === 'boolean' ? (open ? W.opened : W.shut) : approveJobs ? W.jobsOn : W.jobsOff }) : reply({ error: W.notRead }, 500)
 }

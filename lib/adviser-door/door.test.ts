@@ -31,7 +31,7 @@ let answer: { status: number; body: unknown } = { status: 200, body: { lessons: 
 let box: Record<string, string | null> = {}, answers: Record<string, unknown> = {}, boxDown = false, writeFails = false, clock = NOW
 const deps = (): DoorDeps => ({
   now: () => clock,
-  tools: Object.fromEntries((['lessons', 'assessments', 'quality', 'news', 'studio', 'shelf'] as const).map(tool => [tool, async (req: NextRequest) => { D.log.push(tool); asked.push({ method: req.method, url: req.url, body: req.method === 'GET' ? null : await req.json() }); return NextResponse.json(answer.body, { status: answer.status }) }])) as DoorDeps['tools'],
+  tools: Object.fromEntries((['lessons', 'assessments', 'quality', 'news', 'studio', 'shelf', 'desk'] as const).map(tool => [tool, async (req: NextRequest) => { D.log.push(tool); asked.push({ method: req.method, url: req.url, body: req.method === 'GET' ? null : await req.json() }); return NextResponse.json(answer.body, { status: answer.status }) }])) as DoorDeps['tools'],
   open: async () => { D.log.push('box listed'); return boxDown ? null : Object.keys(box).filter(n => !(n in answers)).sort() },
   read: async name => { D.log.push(`read ${name}`); return box[name] },
   write: async (name, a) => { D.log.push(`answered ${name}`); if (writeFails) return false; answers[name] = a; return true },
@@ -60,7 +60,7 @@ describe('the door is closed until the owner opens it', () => {
 
 describe('the acts of the list and no other', () => {
   it('a request is one act of the list with exactly its own fields, each of its own form', () => {
-    expect(DOOR_ACTS).toEqual(['lessons.read', 'lessons.text', 'lessons.start', 'lessons.prompt', 'lessons.answer', 'lessons.correct', 'assessments.read', 'assessments.text', 'assessments.start', 'assessments.again', 'assessments.prompt', 'assessments.answer', 'quality.read', 'quality.part', 'quality.start', 'quality.prompt', 'quality.answer', 'news.read', 'news.text', 'news.prompt', 'news.save', 'news.edit', 'news.checkprompt', 'news.checksave', 'studio.plan', 'studio.list', 'studio.search', 'studio.lookup', 'studio.note', 'studio.news', 'studio.prompt', 'studio.check', 'studio.shelf', 'studio.keep'])
+    expect(DOOR_ACTS).toEqual(['lessons.read', 'lessons.text', 'lessons.start', 'lessons.prompt', 'lessons.answer', 'lessons.correct', 'assessments.read', 'assessments.text', 'assessments.start', 'assessments.again', 'assessments.prompt', 'assessments.answer', 'quality.read', 'quality.part', 'quality.start', 'quality.prompt', 'quality.answer', 'news.read', 'news.text', 'news.prompt', 'news.save', 'news.edit', 'news.checkprompt', 'news.checksave', 'studio.plan', 'studio.list', 'studio.search', 'studio.lookup', 'studio.note', 'studio.news', 'studio.prompt', 'studio.check', 'studio.shelf', 'studio.keep', 'desk.read', 'desk.listing', 'desk.advise', 'desk.approve'])
     const good = [{ act: 'lessons.read', course: C }, { act: 'lessons.start', course: C, key: 'l4' }, { act: 'lessons.prompt', course: C, job: JOB }, { act: 'lessons.answer', course: C, job: JOB, text: '{"x":1}' }]
     for (const g of good) expect(doorRequestOf(g)).not.toBeNull()
     const bad: unknown[] = [null, [], 'x', {}, { act: 'lessons.step', course: C, job: JOB }, { act: 'lessons.remove', course: C, key: 'l3' }, { act: 'lessons.clear', course: C }, { act: 'lessons.correct', course: C }, { act: 'lessons.cancel', course: C, job: JOB },
@@ -152,16 +152,33 @@ describe('the acts of the list and no other', () => {
     put('k1', WORK); answer = { status: 201, body: { id: C, title: 'T', state: 'waiting' } }; await runDoor(deps()); expect(D.acts[0]).toMatchObject({ act: 'studio.keep', outcome: 'done', answer_chars: 16 }); expect(JSON.stringify(D.acts)).not.toContain('The whole answer')
   })
   it('TD5: nor when a request was taken already and only its kept sentence is told', () => { const src = readFileSync(join(process.cwd(), 'lib/adviser-door/door.ts'), 'utf8'), writes = src.match(/deps\.write\(name, [^\n]*/g)!; expect(writes).toHaveLength(3); expect(writes.filter(w => !w.includes('withoutTeamAddress(') && !w.includes("{ outcome: 'refused', error: DOOR_WORDING.form }"))).toEqual([]) })
+  const SEAL = `B${'A'.repeat(86)}`, MARK32 = 'c65f96477b0213dffaede1cdcaa95713', POINTS = ['company', 'sender', 'apply', 'sense', 'asks', 'field', 'lawful', 'double'].map(point => ({ point, ok: 'yes', line: 'Looked up.' }))
+  it('DS1: the desk: each act with its own fields, without a course; a listing is never asked for without a key to seal the answer with', async () => {
+    const good: Record<string, unknown>[] = [{ act: 'desk.read', seal: SEAL }, { act: 'desk.listing', id: C, seal: SEAL }, { act: 'desk.advise', id: C, mark: MARK32, verdict: 'ask', reason: 'The firm is not found.', checked: POINTS }, { act: 'desk.approve', id: C, mark: MARK32 }]
+    for (const g of good) {
+      const { tool, req } = toolRequestOf(doorRequestOf(g)!), { act, ...fields } = g; expect([tool, req.method, await req.json()]).toEqual(['desk', 'POST', { ...fields, action: String(act).split('.')[1] }])
+      for (const more of [{ course: C }, { action: 'approve' }, { force: true }, { notes: 'x' }]) expect([act, doorRequestOf({ ...g, ...more })]).toEqual([act, null])
+    }
+    for (const bad of [{ act: 'desk.read' }, { act: 'desk.listing', id: C }, { act: 'desk.listing', id: C, seal: 'x' }, { act: 'desk.listing', id: 'x', seal: SEAL }, { act: 'desk.approve', id: C }, { act: 'desk.approve', id: C, mark: 'x' }, { ...good[2], verdict: 'yes' }, { ...good[2], reason: 'Short' }, { ...good[2], checked: POINTS.slice(1) }]) expect(doorRequestOf(bad)).toBeNull()
+  })
+  it('DS1: the answer about a listing stands in the post box sealed; when it cannot be sealed it is not given; a refusal stays readable; the record names the listing', async () => {
+    const pub = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.exportKey('raw', (await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits'])).publicKey)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+    put('d1', { act: 'desk.listing', id: C, seal: pub }); answer = { status: 200, body: { listing: { title: 'Senior Auditor' } } }; await runDoor(deps())
+    expect(Object.keys(answers.d1 as object).sort()).toEqual(['act', 'outcome', 'sealed', 'status']); expect(JSON.stringify([answers, D.acts])).not.toContain('Auditor'); expect(D.acts[0]).toMatchObject({ act: 'desk.listing', item_id: C, course_id: null, outcome: 'done' })
+    put('d2', { act: 'desk.listing', id: C, seal: SEAL }); await runDoor(deps()); expect(answers.d2).toEqual({ act: 'desk.listing', outcome: 'done', status: 200, error: DOOR_WORDING.notSealed }); expect(D.reports).toEqual(['adviser door answer not sealed'])
+    put('d3', { act: 'desk.listing', id: C, seal: pub }); answer = { status: 409, body: { error: 'This listing does not wait.' } }; await runDoor(deps()); expect(answers.d3).toEqual({ act: 'desk.listing', outcome: 'refused', status: 409, body: { error: 'This listing does not wait.' } })
+    put('d4', { act: 'studio.plan' }); answer = { status: 200, body: {} }; await runDoor(deps()); expect(Object.keys(D.acts[3])).not.toContain('item_id')
+  })
   it('TD4: the address of the team\'s area goes into no file of the post box, whichever reply names it; the rest of the reply stands as it is', async () => {
     vi.stubEnv('ADMIN_PATH', 'an-invented-folder')
     const body = { a: [{ href: '/an-invented-folder/content-studio?x=1' }], b: 'see https://x.test/an-invented-folder.', c: 'an-invented-folder alone is a word' }
     expect(withoutTeamAddress(body)).toEqual({ a: [{ href: '/[team]/content-studio?x=1' }], b: 'see https://x.test/[team].', c: 'an-invented-folder alone is a word' })
     put('s1', { act: 'studio.plan' }); answer = { status: 200, body }; await runDoor(deps()); expect(JSON.stringify(answers.s1)).not.toContain('/an-invented-folder'); expect(D.acts[0]).toMatchObject({ act: 'studio.plan', course_id: null, outcome: 'done', answer_chars: null }); vi.unstubAllEnvs()
   })
-  it('TD2: the record\'s own list of names (migration 0088, the last that made it) and the owner\'s words are those of the acts', () => {
-    const sql = readFileSync(join(process.cwd(), 'migrations/0088_studio_shelf.sql'), 'utf8'), list = sql.slice(sql.indexOf('CHECK (act IN ('), sql.indexOf('COMMENT ON TABLE public.adviser_acts'))
+  it('TD2: the record\'s own list of names (migration 0091, the last that made it) and the owner\'s words are those of the acts', () => {
+    const sql = readFileSync(join(process.cwd(), 'migrations/0091_adviser_desk.sql'), 'utf8'), list = sql.slice(sql.indexOf('CHECK (act IN ('), sql.indexOf('COMMENT ON TABLE public.adviser_acts'))
     expect([...list.matchAll(/'([a-z.]+)'/g)].map(m => m[1]).sort()).toEqual([...DOOR_ACTS, 'refused'].sort()); expect(Object.keys(DOOR_SCREEN.act).sort()).toEqual([...DOOR_ACTS, 'refused'].sort())
-    expect(sql).toContain("IF n <> 35 THEN"); expect(sql).not.toMatch(/GRANT[^;]*adviser_acts|POLICY|DELETE FROM|UPDATE public/)
+    expect(sql).toContain("IF n <> 39 THEN"); expect(sql).not.toMatch(/GRANT[^;]*adviser_acts|POLICY|DELETE FROM|UPDATE public/)
   })
   it('the lessons tool is asked with an action fixed by the act, built from the checked fields alone', async () => {
     const shown = async (r: unknown) => { const q = toolRequestOf(doorRequestOf(r)!).req; return [q.method, q.url, q.method === 'GET' ? null : await q.json()] }
@@ -171,7 +188,7 @@ describe('the acts of the list and no other', () => {
     expect(await shown({ act: 'lessons.answer', course: C, job: JOB, text: 'T' })).toEqual(['POST', 'http://door.invalid/lessons', { courseId: C, action: 'answer', job: JOB, text: 'T' }])
     // No word of the door's own code names an action that spends, writes over or deletes.
     const src = readFileSync(join(process.cwd(), 'lib/adviser-door/door.ts'), 'utf8').replace(/^\s*\/\/.*$/gm, '')
-    expect(src.match(/action: '[a-z]+'/g)).toEqual(['start', 'prompt', 'answer', 'correct', 'start', 'start', 'prompt', 'answer', 'part', 'start', 'prompt', 'answer', 'prompt', 'save', 'edit', 'search', 'find', 'keep'].map(x => `action: '${x}'`)); expect(src.match(/.*(\bagain\s*:|\.again').*/g)?.map(l => l.trim())).toEqual(["'assessments.again': { tool: 'assessments', action: 'start', fields: ['key'], more: { again: true } },"]); expect(src).not.toMatch(/handle(Lessons|Assessments|Quality)\b|isAuthenticated/)
+    expect(src.match(/action: '[a-z]+'/g)).toEqual(['start', 'prompt', 'answer', 'correct', 'start', 'start', 'prompt', 'answer', 'part', 'start', 'prompt', 'answer', 'prompt', 'save', 'edit', 'search', 'find', 'keep', 'read', 'listing', 'advise', 'approve'].map(x => `action: '${x}'`)); expect(src.match(/.*(\bagain\s*:|\.again').*/g)?.map(l => l.trim())).toEqual(["'assessments.again': { tool: 'assessments', action: 'start', fields: ['key'], more: { again: true } },"]); expect(src).not.toMatch(/handle(Lessons|Assessments|Quality)\b|isAuthenticated/)
     // TD3: the desk is asked through newsDrafts alone, the way that holds it to drafts.
     expect(src.match(/handleNewsDesk/g)).toHaveLength(2); expect(src).toContain('desk: (r: NextRequest) => Promise<NextResponse> = handleNewsDesk)'); expect(src.match(/news: newsDrafts/g)).toHaveLength(1)
   })
@@ -307,7 +324,9 @@ describe('the rules of the code, held to its source', () => {
     const all = [...files('app'), ...files('lib'), ...files('components'), 'proxy.ts']
     for (const tool of ['lessons', 'assessments', 'quality']) expect([tool, all.filter(f => new RegExp(`\\b${tool}ForTheDoor\\b`).test(read(f))).sort()]).toEqual([tool, ['lib/adviser-door/door.ts', `lib/course-${tool}/http.ts`]])
     expect(all.filter(f => /\bstudioForTheDoor\b/.test(read(f))).sort()).toEqual(['lib/adviser-door/door.ts', 'lib/content-studio/http.ts', 'lib/content-studio/shelf.ts'])
-    expect(read('lib/adviser-door/door.ts')).toContain('studio: studioForTheDoor, shelf: shelfForTheDoor }, open:')
+    expect(read('lib/adviser-door/door.ts')).toContain('studio: studioForTheDoor, shelf: shelfForTheDoor, desk: deskForTheDoor }, open:')
+    // DS1: the desk has no address: the door alone calls it; no route, page or component names it.
+    expect(all.filter(f => /\bdeskForTheDoor\b/.test(read(f))).sort()).toEqual(['lib/adviser-desk/desk.ts', 'lib/adviser-door/door.ts'])
     expect(all.filter(f => /\bshelfForTheDoor\b/.test(read(f))).sort()).toEqual(['lib/adviser-door/door.ts', 'lib/content-studio/shelf.ts'])
     expect(all.filter(f => /\bserved\(/.test(read(f))).sort()).toEqual(['lib/course-assessments/http.ts', 'lib/course-lessons/http.ts', 'lib/course-planner/http.ts', 'lib/course-quality/http.ts'])
     expect(all.filter(f => /adviser-door\/door'/.test(read(f))).sort()).toEqual(['app/api/cron/adviser-door/route.ts'])

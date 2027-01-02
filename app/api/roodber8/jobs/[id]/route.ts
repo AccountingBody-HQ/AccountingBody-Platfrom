@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
-import { getJobById, approveJob, rejectJob, expireJob, type Job } from '@/lib/jobs'
-import { checkEmailSend } from '@/lib/email-check'
+import { getJobById, approveJob, rejectJob, expireJob } from '@/lib/jobs'
 import { DECISION_WORDS, RECORD_WORDS } from '@/lib/admin-records'
-import { sendJobApprovalEmail, sendJobRejectionEmail } from '@/lib/jobEmails'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
 import { jobIndexNowUrl, queueIndexNow } from '@/lib/indexnow'
-import { TOLD_WORDS, mailRefused } from '@/lib/decision-told'
-import { ERASED_EMAIL } from '@/lib/erased-person'
+import { TOLD_WORDS } from '@/lib/decision-told'
+import { shortCode, tellEmployer } from '@/lib/tell-employer'
 
 export const runtime = 'nodejs'
 
@@ -18,37 +16,6 @@ function getSupabase() {
 
 function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null
-}
-
-// The short code of a caught value, for log lines.
-function shortCode(v: unknown): string {
-  const code = isRecord(v) ? v.code : undefined
-  return typeof code === 'string' && /^[A-Za-z0-9_.-]{1,40}$/.test(code) ? code : 'no-code'
-}
-
-/**
- * Tells the employer of the decision that stands on the listing, once within a day however often it is asked, and notes
- * when. An imported or hand-made listing has nobody to tell, nor has a post whose person was erased. Never throws: the decision itself is saved already (PA2).
- */
-async function tellEmployer(job: Job): Promise<{ emailed: boolean; emailedAt: string | null; nobody?: true; why?: string }> {
-  if (job.source !== 'employer' || !job.employer_email || job.employer_email === ERASED_EMAIL) return { emailed: false, emailedAt: null, nobody: true }
-  try {
-    const once = `job-decision/${job.id}/${job.status}/${Date.parse(job.published_at ?? '') || 0}`
-    const sent = job.status === 'active' ? await sendJobApprovalEmail(job, job.manage_token ?? '', once) : await sendJobRejectionEmail(job, once)
-    if (!checkEmailSend(sent, 'admin job decision')) return { emailed: false, emailedAt: null, why: mailRefused(sent) ? TOLD_WORDS.refused : TOLD_WORDS.unsure }
-  } catch (err: unknown) {
-    console.error('admin job decision email failed', shortCode(err))
-    reportServerError('admin job decision email failed', err, { area: 'admin' })
-    return { emailed: false, emailedAt: null, why: TOLD_WORDS.unsure }
-  }
-  const emailedAt = new Date().toISOString()
-  try {
-    const { error } = await getSupabase().from('jobs').update({ decision_emailed_at: emailedAt }).eq('id', job.id).eq('status', job.status).select('id')
-    if (error) throw error
-  } catch (err: unknown) {
-    reportServerError('admin job decision not noted', err, { area: 'admin' })
-  }
-  return { emailed: true, emailedAt }
 }
 
 type RouteParams = { params: Promise<{ id: string }> }

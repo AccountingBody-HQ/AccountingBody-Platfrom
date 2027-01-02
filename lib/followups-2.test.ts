@@ -262,8 +262,12 @@ describe('admin job updates log a short code', () => {
   it('the route source names no admin folder in its log lines', () => {
     const source = readFileSync(adminFile('/jobs/[id]'), 'utf8')
     const lines = source.split('\n').filter((line) => line.includes('console.'))
-    expect(lines).toHaveLength(4)
+    // DS1: 4 → 3: the line of the decision e-mail went with its function into lib/tell-employer.ts, held below.
+    expect(lines).toHaveLength(3)
     for (const line of lines) expect(line.toLowerCase()).not.toContain(folder.toLowerCase())
+    const told = readFileSync(join(process.cwd(), 'lib/tell-employer.ts'), 'utf8')
+    expect(told.split('\n').filter((line) => line.includes('console.'))).toStrictEqual(["    console.error('admin job decision email failed', shortCode(err))"])
+    expect(told.toLowerCase()).not.toContain(folder.toLowerCase())
   })
 })
 

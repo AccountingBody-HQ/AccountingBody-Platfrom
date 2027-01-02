@@ -15,13 +15,19 @@
 //     Never "publish", "correct", "declare", "withdraw" or "remove", and no check of a published item;
 //     TD4: the CONTENT STUDIO, to READ alone: its plan, a search, a note's facts, a prompt, the check of an answer (nothing is kept);
 //     TD5: and laying a FINISHED piece of work, which that check has passed, on the owner's shelf, and reading how it went. He publishes it or sends it back;
+//     DS1: the ADVISER'S DESK (lib/adviser-desk/desk.ts): what waits in the team's area as numbers, one employer's listing without
+//     its sender, a written check beside it, and approving a genuine one, which needs a SECOND switch of the owner;
 //   - every request is WRITTEN DOWN FIRST (public.adviser_acts; a request's name stands once), then done, then answered
 //     in the post box beside the request;
 //   - at most DOOR_LIMITS.hour acts an hour and DOOR_LIMITS.day a day.
 // WHO MAY ASK: whoever may write to the main branch of the private post box; that is why the acts are narrow, drafts
-// only, written down and shown to the owner, who holds the switch. No person's data passes: course material only.
+// only but for the one approval of DS1, written down and shown to the owner, who holds both switches. Nothing of a person
+// passes: of what people sent us only numbers, and a listing without its sender (lib/adviser-desk/access.ts holds the list,
+// screen by screen). The answers about listings are sealed for the adviser alone (lib/adviser-desk/seal.ts).
 // The text of an answer is not kept in the record, only its fingerprint.
 import { NextRequest, NextResponse } from 'next/server'
+import { deskForTheDoor, isChecked, VERDICTS, DESK_LIMITS } from '@/lib/adviser-desk/desk'
+import { isSealKey, sealFor } from '@/lib/adviser-desk/seal'
 import { MAX_ANSWER_CHARS } from '@/lib/content-studio/config'
 import { studioForTheDoor } from '@/lib/content-studio/http'
 import { shelfForTheDoor } from '@/lib/content-studio/shelf'
@@ -35,9 +41,9 @@ import { reportServerError } from '@/lib/report-error'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { openRequests, requestText, writeAnswer } from './box'
 
-/** TD2: the three tools of the Course Planner the door may ask, each by its own way past the sign-in check. TD3: and the News desk, for its DRAFTS alone. TD4: and the Content Studio, to READ alone. TD5: and its shelf, where finished work waits for the owner. */
-export type DoorTool = 'lessons' | 'assessments' | 'quality' | 'news' | 'studio' | 'shelf'
-type FieldName = 'key' | 'job' | 'text' | 'check' | 'section' | 'block' | 'was' | 'now' | 'chapters' | 'id' | 'mark' | 'item' | 'answer' | 'of' | 'title' | 'summary' | 'texts' | 'group' | 'offset' | 'q' | 'what' | 'noteId' | 'kind' | 'ask'
+/** TD2: the three tools of the Course Planner the door may ask, each by its own way past the sign-in check. TD3: and the News desk, for its DRAFTS alone. TD4: and the Content Studio, to READ alone. TD5: and its shelf, where finished work waits for the owner. DS1: and the adviser's desk. */
+export type DoorTool = 'lessons' | 'assessments' | 'quality' | 'news' | 'studio' | 'shelf' | 'desk'
+type FieldName = 'key' | 'job' | 'text' | 'check' | 'section' | 'block' | 'was' | 'now' | 'chapters' | 'id' | 'mark' | 'item' | 'answer' | 'of' | 'title' | 'summary' | 'texts' | 'group' | 'offset' | 'q' | 'what' | 'noteId' | 'kind' | 'ask' | 'seal' | 'verdict' | 'reason' | 'checked'
 /** Every act: the tool it asks, the action it is (null: the tool is only read), the request's own fields beside "act" (and "course", which a news item and the Studio have not), and what is added that the caller never says. */
 const ACTS = {
   'lessons.read': { tool: 'lessons', action: null, fields: [] },
@@ -74,6 +80,10 @@ const ACTS = {
   'studio.check': { tool: 'studio', action: 'the kind', fields: ['kind', 'ask', 'answer'], more: { door: 'copy' } },
   'studio.shelf': { tool: 'shelf', action: null, fields: [] },
   'studio.keep': { tool: 'shelf', action: 'keep', fields: ['kind', 'ask', 'answer'] },
+  'desk.read': { tool: 'desk', action: 'read', fields: ['seal'] },
+  'desk.listing': { tool: 'desk', action: 'listing', fields: ['id', 'seal'] },
+  'desk.advise': { tool: 'desk', action: 'advise', fields: ['id', 'mark', 'verdict', 'reason', 'checked'] },
+  'desk.approve': { tool: 'desk', action: 'approve', fields: ['id', 'mark'] },
 } as const satisfies Record<string, { tool: DoorTool; action: string | null; fields: readonly FieldName[]; more?: Record<string, unknown> }>
 export type DoorAct = keyof typeof ACTS
 export const DOOR_ACTS = Object.keys(ACTS) as readonly DoorAct[]
@@ -83,6 +93,7 @@ export const DOOR_WORDING = {
   brokenOff: 'An act of this name was begun and broken off: it is not known whether it was done. Read the course again, then ask under a new name.',
   used: 'A request of this name was taken already. Nothing was done a second time; its outcome stands in the record of acts.',
   notWritten: 'The act could not be written down, so it was not done.',
+  notSealed: 'The answer could not be sealed with the key of this request, so it is not given. Ask again with another key.',
   draftOnly: 'The door changes a draft of the News desk only. This item is published or withdrawn: what happens to it is the owner\'s, on the desk.',
 } as const
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/, KEY = /^[a-z0-9]{1,20}$/
@@ -118,16 +129,20 @@ const FORM: Readonly<Record<FieldName, (v: unknown) => boolean>> = {
   ask: v => typeof v === 'object' && v !== null && !Array.isArray(v) && JSON.stringify(v).length <= 20_000 && !['mode', 'kind', 'door', 'answer'].some(k => k in v),
   // The desk reads the item and the boxes itself, and refuses a field it does not know.
   item: v => typeof v === 'object' && v !== null && !Array.isArray(v) && JSON.stringify(v).length <= 200_000,
+  seal: isSealKey,
+  verdict: v => VERDICTS.some(x => x === v),
+  reason: v => typeof v === 'string' && v.trim().length >= 10 && v.length <= DESK_LIMITS.reason,
+  checked: isChecked,
   texts: v => Array.isArray(v) && v.length > 0 && v.length <= 600 && v.every(t => typeof t === 'object' && t !== null && Object.keys(t).sort().join() === 'at,text' && typeof t.at === 'string' && /^[a-z-]{1,40}(\.[a-z0-9]{1,8}){1,3}$/.test(t.at) && typeof t.text === 'string' && t.text.length <= 4000),
 }
-export interface DoorRequest { act: DoorAct; /** null: an act of the News desk or the Studio. */ course: string | null; fields: Partial<Record<FieldName, unknown>> }
+export interface DoorRequest { act: DoorAct; /** null: an act of the News desk, the Studio or the adviser's desk. */ course: string | null; fields: Partial<Record<FieldName, unknown>> }
 /** The request as the door takes it, or null: exactly the act's own fields, each of its own form. */
 export function doorRequestOf(value: unknown): DoorRequest | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
   const v = value as Row, act = DOOR_ACTS.find(a => a === v.act)
   if (!act) return null
   const own: readonly FieldName[] = ACTS[act].fields, names = Object.keys(v)
-  const free = ['news', 'studio', 'shelf'].includes(ACTS[act].tool)
+  const free = ['news', 'studio', 'shelf', 'desk'].includes(ACTS[act].tool)
   if (names.length !== own.length + (free ? 1 : 2) || !own.every(n => names.includes(n))) return null
   if (!(free || (typeof v.course === 'string' && UUID.test(v.course))) || !own.every(n => FORM[n](v[n]))) return null
   return { act, course: free ? null : String(v.course), fields: Object.fromEntries(own.map(n => [n, v[n]])) }
@@ -136,6 +151,7 @@ export function doorRequestOf(value: unknown): DoorRequest | null {
 export function toolRequestOf(r: DoorRequest): { tool: DoorTool; req: NextRequest } {
   const a: { tool: DoorTool; action: string | null; more?: Record<string, unknown> } = ACTS[r.act], at = `http://door.invalid/${a.tool}`
   if (a.tool === 'news') return { tool: a.tool, req: a.action === null ? new NextRequest(`${at}${typeof r.fields.id === 'string' ? `?id=${r.fields.id}` : ''}`, { method: 'GET' }) : new NextRequest(at, { method: 'POST', body: JSON.stringify({ ...r.fields, ...a.more, action: a.action }), headers: { 'Content-Type': 'application/json' } }) }
+  if (a.tool === 'desk') return { tool: a.tool, req: new NextRequest(at, { method: 'POST', body: JSON.stringify({ ...r.fields, action: a.action }), headers: { 'Content-Type': 'application/json' } }) }
   // The shelf has one thing to take and one to tell: what is laid down goes as it is, each field of its form.
   if (a.tool === 'shelf') return { tool: a.tool, req: a.action === null ? new NextRequest(at, { method: 'GET' }) : new NextRequest(at, { method: 'POST', body: JSON.stringify(r.fields), headers: { 'Content-Type': 'application/json' } }) }
   if (a.tool === 'studio') {
@@ -164,7 +180,7 @@ export async function newsDrafts(req: NextRequest, desk: (r: NextRequest) => Pro
   }
   return desk(req)
 }
-const LIVE: DoorDeps = { now: () => Date.now(), tools: { lessons: lessonsForTheDoor, assessments: assessmentsForTheDoor, quality: qualityForTheDoor, news: newsDrafts, studio: studioForTheDoor, shelf: shelfForTheDoor }, open: () => openRequests(), read: name => requestText(name), write: (name, answer) => writeAnswer(name, answer) }
+const LIVE: DoorDeps = { now: () => Date.now(), tools: { lessons: lessonsForTheDoor, assessments: assessmentsForTheDoor, quality: qualityForTheDoor, news: newsDrafts, studio: studioForTheDoor, shelf: shelfForTheDoor, desk: deskForTheDoor }, open: () => openRequests(), read: name => requestText(name), write: (name, answer) => writeAnswer(name, answer) }
 export interface DoorRun { open: boolean; found: number | null; done: { name: string; outcome: string }[] }
 
 /**
@@ -226,6 +242,13 @@ async function stoodAlready(name: string, deps: DoorDeps): Promise<string> {
   return 'taken already'
 }
 
+/** DS1: what the post box is given of a reply. What is about a listing goes there sealed with the request's own key, or not at all; a refusal is a sentence of ours and stays readable. */
+async function tellable(name: string, asked: DoorRequest, outcome: string, body: Row): Promise<Row> {
+  const seal = asked.fields.seal
+  if (outcome !== 'done' || !isSealKey(seal)) return { body }
+  try { return { sealed: await sealFor(seal, name, body) } } catch (error) { reportServerError('adviser door answer not sealed', error, { area: 'cron' }); return { error: DOOR_WORDING.notSealed } }
+}
+
 /** One request: read, written down FIRST (its name may stand once), done by the Course Planner's own tool, answered beside the request. */
 async function oneRequest(name: string, deps: DoorDeps): Promise<string> {
   const db = getServerSupabase('cron')
@@ -240,7 +263,7 @@ async function oneRequest(name: string, deps: DoorDeps): Promise<string> {
   if (hour >= DOOR_LIMITS.hour || day >= DOOR_LIMITS.day) return 'over the limit'     // nothing is used up: it waits
   const handed = asked ? handedIn(asked) : null
   const row = {
-    request: name, act: asked?.act ?? 'refused', course_id: asked?.course ?? null, lesson_key: typeof asked?.fields.key === 'string' ? asked.fields.key : null, outcome: asked ? 'begun' : 'refused', said: asked ? null : DOOR_WORDING.form,
+    request: name, act: asked?.act ?? 'refused', course_id: asked?.course ?? null, ...(asked && ACTS[asked.act].tool === 'desk' && typeof asked.fields.id === 'string' ? { item_id: asked.fields.id } : {}), lesson_key: typeof asked?.fields.key === 'string' ? asked.fields.key : null, outcome: asked ? 'begun' : 'refused', said: asked ? null : DOOR_WORDING.form,
     answer_sha: handed === null ? null : await sha256(handed), answer_chars: handed === null ? null : handed.length,
   }
   const written = await db.from('adviser_acts').insert(row).select('id').single()
@@ -261,6 +284,6 @@ async function oneRequest(name: string, deps: DoorDeps): Promise<string> {
   const said = unquoted(typeof body.error === 'string' ? body.error : problems[0] ?? (typeof body.state === 'string' ? body.state : ''))
   const closed = await db.from('adviser_acts').update({ outcome, said: said === '' ? null : said }).eq('id', id)
   if (closed.error) reportServerError('adviser door outcome not written', closed.error, { area: 'cron', code: errorCode(closed.error) })
-  await deps.write(name, { act: asked.act, outcome, status, body: withoutTeamAddress(withoutSigner(body)) })
+  await deps.write(name, { act: asked.act, outcome, status, ...(await tellable(name, asked, outcome, withoutTeamAddress(withoutSigner(body)))) })
   return outcome
 }

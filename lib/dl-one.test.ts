@@ -598,6 +598,8 @@ describe('G6 migrations/0022 (record file, not applied)', () => {
       'migrations/0089_titles_plain.sql',
       // 0090: the topic headings of the first course's lessons, in a table of their own beside the signed text (release ED1).
       'migrations/0090_lesson_topics.sql',
+      // 0091: the adviser's desk: the second switch of the door, the written checks, four names more in the record (release DS1).
+      'migrations/0091_adviser_desk.sql',
     ])
   })
 

@@ -55,7 +55,7 @@ const privacy = (brand: string, site: string, et: boolean): Section[] => [
     ...(et ? [] : ['Contributor Network: your contact details, country and city, your studies or work, qualifications and topics, so we can review your application and contact you about contributing.']),
     'Job seekers: your contact details, experience, the roles you want and your biography, so we can match you with roles. Please do not include health, religion or other sensitive details.',
     'Freelancing Pathways: your contact details, experience and your statement, so we can read your registration of interest and contact you about freelancing and our network. Please do not include health, religion or other sensitive details.',
-    'Employers: your company, name, e-mail, phone and the role details, so we can run the search or post the job.',
+    'Employers: your company, name, e-mail, phone and the role details, so we can run the search or post the job. Before a job post goes live we check it, and we may use an AI assistant for that. It is given the post without your name, your phone number and your e-mail address; of the address it sees only the part that names your company. It never refuses a post: a person decides that.',
     'Saved jobs: a random code in a cookie (ab_vid) and the jobs you saved. It does not identify you by name.',
     'Practice progress: kept only on your device, and never sent to us.',
     'Security and running the site: our providers process your IP address and browser details to stop spam and keep the site working. Error reports have personal details removed.',
@@ -192,7 +192,7 @@ describe('privacy policy (both brands)', () => {
 
       it('hero, intro and boxes are unchanged; no e-mail address or old wording', async () => {
         const html = await render('privacy-policy', et)
-        expect(count(html, '<p class="text-white/70 text-sm">Last updated: December 2026</p>')).toBe(1)
+        expect(count(html, '<p class="text-white/70 text-sm">Last updated: January 2027</p>')).toBe(1)
         expect(visible(html)).toContain(`${brand} is committed to protecting your privacy. This policy explains what personal data we collect, how we use it, and the rights you have over it.`)
         expect(count(html, '>Questions?</h2>')).toBe(1)
         expect(count(html, 'Related:')).toBe(1)
@@ -202,11 +202,11 @@ describe('privacy policy (both brands)', () => {
     })
   }
 
-  it('the metadata names December 2026', async () => {
+  it('the metadata names the month of the last change', async () => {
     const { generateMetadata } = await import('@/app/privacy-policy/page')
     const m = await generateMetadata()
     expect(m.title).toBe('Privacy Policy')
-    expect(m.description).toBe('How we collect, use, and protect your personal data. Last updated December 2026.')
+    expect(m.description).toBe('How we collect, use, and protect your personal data. Last updated January 2027.')
   })
 })
 
