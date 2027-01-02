@@ -14,7 +14,7 @@ vi.mock('resend', () => ({ Resend: class { emails = { send: async (mail: Record<
 vi.mock('./report-error', () => ({ reportServerError: (label: string, _e: unknown, x?: { code?: string }) => { H.told.push(label + (x?.code ? ` (${x.code})` : '')) } }))
 beforeEach(() => { H.sent.length = 0; H.keys.clear(); H.told.length = 0; H.refuse = false; vi.stubEnv('RESEND_API_KEY', 're_test'); vi.stubEnv('ADMIN_EMAIL', 'team@example.com'); vi.spyOn(console, 'error').mockImplementation(() => {}) })
 
-type Row = { table: string; created_at: string; platform?: string; status: string; name?: string }
+type Row = { table: string; created_at: string; verified_at?: string | null; confirmed_at?: string | null; platform?: string; status: string; name?: string }
 /** The tables as the questions ask them: equals, `or` (every row of ours is confirmed), earlier than, the oldest first. */
 function db(rows: Row[], broken = ''): { db: never; asked: string[] } {
   const asked: string[] = []
@@ -24,7 +24,7 @@ function db(rows: Row[], broken = ''): { db: never; asked: string[] } {
       select: (columns: string, o?: { head?: boolean }) => { asked.push(columns + (o?.head ? ' head' : '')); head = Boolean(o?.head); return q },
       eq: (k: keyof Row, v: unknown) => { tests.push(r => r[k] === v); return q }, or: () => q, in: () => { untold = true; return q }, is: () => { untold = true; return q }, not: () => { untold = true; return q }, neq: () => q, gte: () => q,
       lt: (k: keyof Row, v: string) => { tests.push(r => Date.parse(String(r[k])) < Date.parse(v)); return q }, order: () => q, limit: (n: number) => { most = n; return q },
-      then: (done: (v: unknown) => void) => { if (table === broken) return done({ data: null, count: null, error: { code: '57014' } }); const hit = untold ? [] : rows.filter(r => tests.every(t => t(r))).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)); done(head ? { data: null, count: hit.length, error: null } : { data: hit.slice(0, most).map(r => ({ created_at: r.created_at })), error: null }) },
+      then: (done: (v: unknown) => void) => { if (table === broken) return done({ data: null, count: null, error: { code: '57014' } }); const hit = untold ? [] : rows.filter(r => tests.every(t => t(r))).sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at)); done(head ? { data: null, count: hit.length, error: null } : { data: hit.slice(0, most).map(r => ({ created_at: r.created_at, verified_at: r.verified_at ?? null, confirmed_at: r.confirmed_at ?? null })), error: null }) },
     }
     return q
   } } as never }
@@ -51,7 +51,15 @@ describe('the letter', () => {
     const { mail, key } = H.sent[0]; expect([mail.to, mail.subject, key]).toEqual(['team@example.com', '4 wait longer than we promised, the longest since 20 Sept 2026', 'waiting-reminder/2027-01-04'])
     expect(mail.text.split('\n').filter(l => l.startsWith('- '))).toEqual(['- 2 help requests on Accounting Body, the oldest since 20 Sept 2026 (we say: one working day)', '- 1 help request on EthioTax, since 10 Dec 2026 (we say: one working day)', '- 1 job to approve, since 31 Dec 2026 (we say: 24 hours)'])
     for (const form of [mail.text, mail.html]) { expect(form).not.toContain('Ada'); expect(form).not.toMatch(/https?:\/\//) }
-    expect(new Set(d.asked)).toEqual(new Set(['* head', 'created_at'])); expect(H.told).toEqual([])
+    expect(d.asked.every(c => /^created_at(?:, (?:verified|confirmed|reviewed|updated|started)_at)?$/.test(c))).toBe(true); expect(H.told).toEqual([])
+  })
+  it('IM2: the days count from the moment the page names: the address confirmed, or else the day of the form; a listing\'s 24 hours are hours', async () => {
+    const person = (created_at: string, verified_at: string | null): Row => ({ table: 'job_seeker_registrations', status: 'pending_review', created_at, verified_at })
+    expect((await overdueNow(db([person('2026-12-01T10:00:00Z', '2026-12-31T10:00:00Z')]).db, MONDAY)).late).toEqual([])
+    expect((await overdueNow(db([person('2026-12-01T10:00:00Z', '2026-12-20T10:00:00Z'), person('2026-12-05T10:00:00Z', null)]).db, MONDAY)).late).toEqual([{ kind: 'candidates', count: 2, since: '2026-12-05T10:00:00.000Z' }])
+    const member: Row = { table: 'firms_applications', status: 'pending', created_at: '2026-11-01T10:00:00Z', confirmed_at: '2026-12-10T10:00:00Z' }; const firm = await overdueNow(db([member]).db, MONDAY)
+    expect(firm.late).toEqual([{ kind: 'firms', count: 1, since: '2026-12-10T10:00:00.000Z' }]); expect(reminderLetter(firm.late, [])?.text).toContain('(we say to members: 5 working days)')
+    const listing = (created_at: string): Row => ({ table: 'jobs', status: 'pending_approval', created_at }); for (const [at, late] of [['2027-01-01T10:00:00Z', 1], ['2027-01-03T08:00:00Z', 1], ['2027-01-03T09:00:00Z', 0]] as const) expect((await overdueNow(db([listing(at)]).db, MONDAY)).late.map(l => l.count)).toEqual(late ? [1] : [])
   })
   it('is not sent when nobody waits too long, on a Saturday or Sunday, or twice on one day', async () => {
     expect(await runWaitingReminder(db([help('2027-01-03T10:00:00Z')]).db, MONDAY)).toEqual({ kind: 'nobody' }); for (const day of ['2027-01-02', '2027-01-03']) expect(await runWaitingReminder(db(rows).db, new Date(`${day}T08:12:00Z`))).toEqual({ kind: 'rest-day' }); expect(H.sent).toEqual([])

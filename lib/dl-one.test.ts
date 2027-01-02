@@ -72,7 +72,9 @@ vi.mock('@/lib/ingestion/normalise', async (importOriginal) => {
   }
 })
 vi.mock('@/lib/ingestion/validate', () => ({
-  validate: vi.fn((jobs: { title: string }[]) => ({
+  REFUSED_BECAUSE: { DESCRIPTION_TOO_SHORT: 'its description is shorter than 30 signs' },
+  validate: vi.fn((jobs: { title: string; slug: string }[]) => ({
+    rejectionReasons: new Map(jobs.map((job) => [job.slug, 'DESCRIPTION_TOO_SHORT'])),
     valid: jobs.filter((job) => !job.title.startsWith('Rejected')),
     rejected: jobs.filter((job) => job.title.startsWith('Rejected')),
   })),
@@ -439,7 +441,7 @@ describe('G4 import error events', () => {
       run_id: 'run-1',
       error_type: 'VALIDATE_FAILED',
       error_code: 'VALIDATION_REJECT',
-      error_message: 'Job "Rejected role" at "https://apply.example/8" failed validation',
+      error_message: 'Job "Rejected role" at "https://apply.example/8" was not taken: its description is shorter than 30 signs',
       raw_job_data: { source_job_id: 'p-8' },
     }])
   })

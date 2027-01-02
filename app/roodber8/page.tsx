@@ -4,7 +4,7 @@ import ListNote from "@/components/roodber8/ListNote"
 import { unstable_noStore as noStore } from "next/cache"
 import Link from "next/link"
 import AutoRefresh from "@/components/roodber8/AutoRefresh"
-import { getAllProviders } from "@/lib/providers"
+import { getAllProviders, jobsInADay, jobsInADayAll } from "@/lib/providers"
 import { requireAdmin } from "@/lib/admin-auth"
 import { NOT_A_LESSON_ITEM } from "@/lib/course-kinds"
 import { waitingItems } from "@/lib/admin-waiting"
@@ -110,10 +110,10 @@ async function getStats() {
     waitingCount(supabase, "untoldCandidates"), waitingCount(supabase, "untoldFirms"), waitingCount(supabase, "untoldJobs"), waitingCount(supabase, "sendAsks"),
   ])
 
-  const [providers, content] = await Promise.all([reads.one(getAllProviders(), null), contentWaiting("/roodber8")])
+  const [providers, inADay, content] = await Promise.all([reads.one(getAllProviders(), null), reads.one(jobsInADay(), null), contentWaiting("/roodber8")])
   const providerDown = providers?.filter(p => p.health_status === "down").length ?? null
   const providerActiveCount = (providers ?? []).filter(p => p.status === "active").length
-  const providerJobsToday = (providers ?? []).reduce((sum, p) => sum + (p.jobs_today ?? 0), 0)
+  const providerJobsDay = jobsInADayAll(inADay)?.toLocaleString("en-GB") ?? "?"
 
   return {
     contactCount:      contactCount      ?? 0,
@@ -140,7 +140,7 @@ async function getStats() {
     publishedCoursesCount: publishedCoursesCount ?? 0,
     totalCoursesCount:     totalCoursesCount     ?? 0,
     providerActiveCount,
-    providerJobsToday,
+    providerJobsDay,
     providerDownCount: providerDown ?? 0,
     providersRead: providers !== null,
     providerTotalCount: providers?.length ?? 0,
@@ -253,7 +253,7 @@ export default async function AdminCommandCentre() {
     {
       label: "Job Providers",
       value: stats.providerActiveCount,
-      sub: stats.providerJobsToday.toLocaleString() + " jobs today · " + (stats.providerDownCount > 0 ? stats.providerDownCount + " down" : stats.providersRead ? "none is down" : "could not be read"),
+      sub: stats.providerJobsDay + " new jobs in 24 hours · " + (stats.providerDownCount > 0 ? stats.providerDownCount + " down" : stats.providersRead ? "none is down" : "could not be read"),
       color: "#60a5fa",
       bg: "rgba(96,165,250,0.08)",
       border: "rgba(96,165,250,0.2)",
@@ -566,8 +566,8 @@ export default async function AdminCommandCentre() {
             <p className="text-xs mt-0.5" style={{ color: "#7c8aa5" }}>{stats.providerTotalCount} total configured</p>
           </div>
           <div className="px-6 py-5">
-            <p className="text-3xl font-black text-white mb-1">{stats.providerJobsToday.toLocaleString()}</p>
-            <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "#60a5fa" }}>Jobs Ingested Today</p>
+            <p className="text-3xl font-black text-white mb-1">{stats.providerJobsDay}</p>
+            <p className="text-xs font-bold uppercase tracking-wider" style={{ color: "#60a5fa" }}>New Jobs in 24 Hours</p>
             <p className="text-xs mt-0.5" style={{ color: "#7c8aa5" }}>across all providers</p>
           </div>
           <div className="px-6 py-5">

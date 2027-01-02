@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { unstable_noStore as noStore } from 'next/cache'
 import { requireAdmin } from '@/lib/admin-auth'
-import { getAllProviders, getLatestRunPerProvider, type JobProvider, type ProviderRun } from '@/lib/providers'
+import { getAllProviders, getLatestRunPerProvider, type JobProvider, type ProviderRun, jobsInADay, jobsInADayAll } from '@/lib/providers'
 import { adminReads } from '@/lib/admin-list'
 import ListNote from '@/components/roodber8/ListNote'
 import { ADMIN_COLORS, HEALTH_COLORS, DATA_QUALITY_COLORS, RUN_STATUS_COLORS } from '@/lib/admin-theme'
@@ -85,25 +85,25 @@ function nextRunDisplay(p: JobProvider): { text: string; color: string } {
 async function getData() {
   noStore()
   const reads = adminReads()
-  const [providers, latestRuns] = await Promise.all([
+  const [providers, latestRuns, inADay] = await Promise.all([
     reads.one(getAllProviders(), []),
     reads.one(getLatestRunPerProvider(), {}),
+    reads.one(jobsInADay(), null),
   ])
-  return { providers, latestRuns, note: reads.note() }
+  return { providers, latestRuns, inADay, note: reads.note() }
 }
 
 // ── Page ─────────────────────────────────────────────────────────────────
 
 export default async function ProvidersPage() {
   await requireAdmin()
-  const { providers, latestRuns, note } = await getData()
+  const { providers, latestRuns, inADay, note } = await getData()
 
   const totalProviders = providers.length
   const activeCount = providers.filter(p => p.status === 'active').length
   const needsAttentionCount = providers.filter(
     p => p.health_status === 'down' || p.health_status === 'degraded' || p.data_quality_status === 'poor'
   ).length
-  const jobsToday = providers.reduce((sum, p) => sum + (p.jobs_today ?? 0), 0)
 
   const sortedProviders = sortProviders(providers)
 
@@ -113,11 +113,11 @@ export default async function ProvidersPage() {
     .filter(p => p.next_fetch_at && new Date(p.next_fetch_at).getTime() >= now && new Date(p.next_fetch_at).getTime() <= in60min)
     .sort((a, b) => new Date(a.next_fetch_at as string).getTime() - new Date(b.next_fetch_at as string).getTime())
 
-  const STATS: { label: string; value: number; color: string; icon?: ReactNode }[] = [
+  const STATS: { label: string; value: number | string; color: string; icon?: ReactNode }[] = [
     { label: 'Total Providers', value: totalProviders, color: ADMIN_COLORS.textMuted, icon: <GridIcon color={ADMIN_COLORS.textMuted} /> },
     { label: 'Active', value: activeCount, color: ADMIN_COLORS.success },
     { label: 'Needs Attention', value: needsAttentionCount, color: needsAttentionCount > 0 ? ADMIN_COLORS.danger : ADMIN_COLORS.textMuted },
-    { label: 'Jobs Today', value: jobsToday, color: ADMIN_COLORS.gold },
+    { label: 'New Jobs in 24 Hours', value: jobsInADayAll(inADay) ?? '?', color: ADMIN_COLORS.gold },
   ]
 
   return (

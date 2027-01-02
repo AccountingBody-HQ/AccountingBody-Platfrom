@@ -80,6 +80,8 @@ function weigh(title: string, description: string): RelevanceExplanation {
   // FN1: the role stands before a dash, a bracket or a bar (SM1: or before "at", "for" and "with"); what follows is the employer, the team or the place.
   const first = normaliseForMatching(title.split(/\s[-–—|]\s|[(|:,]|\s(?:at|for|with)\s/i)[0] ?? '').replace(/\b(?:legal|solicitor\W?s?\W?) cashier/g, 'accounts clerk').replace(/\bpurchasing ledger/g, 'purchase ledger').replace(/\bsolicitor\W?s?\W? accounts\b/g, 'accounts')
   if (OUR_ROLE.test(first) && !OTHER_TRADE.test(first) && !OTHER_TRADE_OUTRIGHT.test(first)) return say(true, 'title')
+  // IM2: "Account Executive (Account Receivable)": in Singapore and Hong Kong an accounts clerk; the ledger in the title says which. Who sells or builds software for it is not ours.
+  if (/\baccounts (?:payable|receivable)s?\b/.test(plain) && !/\b(?:sales|software|engineer|developer|recruit\w*|product)\b/.test(plain)) return say(true, 'title')
   if (OTHER_TRADE_OUTRIGHT.test(plain)) return say(false, 'none')
   if (titleMatches.some(k => !isWide(k) || TITLE_DECIDES.has(k))) return say(true, 'title')
   // A firm's "Tax Account Manager" looks after clients' tax; an "Account Manager" of any other firm sells. So with its technicians.
@@ -97,6 +99,12 @@ export function isAccountingFinanceRelevant(job: NormalisedJob): boolean {
 }
 
 // ── Relevance explanation ──────────────────────────────────────────────────
+
+/** IM2: why a job was refused, in words for the source's own screen. */
+export const REFUSED_BECAUSE: Readonly<Record<string, string>> = {
+  MISSING_TITLE: 'it has no title', MISSING_COMPANY: 'it names no company', MISSING_APPLICATION_URL: 'it has no address to apply at', DESCRIPTION_TOO_SHORT: 'its description is shorter than 30 signs',
+  not_relevant: 'neither its title nor its description shows accounting or finance work', invalid_source_value: 'its source is not one of ours',
+}
 
 export interface RelevanceExplanation {
   relevant: boolean

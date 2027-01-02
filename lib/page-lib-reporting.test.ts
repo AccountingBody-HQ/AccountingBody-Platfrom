@@ -599,7 +599,7 @@ const REPORTING: Record<string, string[]> = {
   'lib/newsletter-timetable.ts:runNewsletterTimetable': [
     "reportServerError('newsletter timetable not read', due.error, { area: 'cron' })",
     "reportServerError('newsletter wait not marked', error, { area: 'cron' })",
-    "reportServerError('newsletter did not begin at its time', new Error('see the newsletter screen'), { area: 'cron', code: late ? 'late' : begun?.kind })",
+    "reportServerError('newsletter did not begin at its time', new Error('see the newsletter screen'), { area: 'cron', code: late || given ? 'late' : begun?.kind })",
     "reportServerError('newsletter time not taken off', error, { area: 'cron' })",
     "reportServerError('newsletter timetable not read', open.error, { area: 'cron' })",
     "reportServerError('newsletter wait not marked', error, { area: 'cron' })",

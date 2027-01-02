@@ -95,6 +95,13 @@ describe('the run of the timetable', () => {
     for (let hour = 0; hour <= 24 * 9; hour += 3) { now = new Date(NOW.getTime() + hour * 3_600_000); const r = await run(s, m, () => now); if (r.kind === 'done') late += r.late }
     expect([late, s.data.newsletter_sends.map(r => r.state), m.sent.length, told]).toEqual([0, ['sent', 'sent'], 2 * (ISSUE_DAY_ALLOWANCE * 3 + 5), []])
   })
+  it('IM2: a question on the other site, or a way that is free by now, takes no time off', async () => {
+    const asks = (platform: string): Row => sending({ id: U + '0903', platform, moved_at: null }), old = { begin_at: ago(WAIT_MOST_MS + 3_600_000), moved_at: ago(900_000) }
+    const other = store({ newsletter_sends: [asks('et'), sending({ total: 500, moved_at: ago(60_000) }), issue({ id: U + '0902', ...old })], email_subscribers: people(3) }); expect(await run(other, mailer())).toMatchObject({ begun: 0, late: 0 }); expect(other.data.newsletter_sends[2].begin_at).toBeTruthy()
+    const free = store({ newsletter_sends: [asks('et'), issue({ id: U + '0902', ...old })], email_subscribers: people(3) }); expect(await run(free, mailer())).toMatchObject({ begun: 1, late: 0 })
+    const full = store({ newsletter_sends: [asks('ab'), issue({ id: U + '0902', ...old })], email_subscribers: people(3), newsletter_send_hours: [{ issue_id: U + '0990', hour: ago(3_600_000), sent: ISSUE_DAY_ALLOWANCE }] }); expect(await run(full, mailer())).toMatchObject({ begun: 0, late: 0 })   // no room: that passes by itself, and is no reason
+    const own = store({ newsletter_sends: [asks('ab'), issue({ id: U + '0902', ...old })], email_subscribers: people(3) }); expect(await run(own, mailer())).toMatchObject({ begun: 0, late: 1 })
+  })
   it('SM1: a new time that a person sets in the moment of a late run stands', async () => {
     const s = store({ newsletter_sends: [issue({ begin_at: ago(TOO_LATE_MS + 1000) })], email_subscribers: people(3) }), fresh = new Date(NOW.getTime() + 3_600_000).toISOString(); let asked = 0
     const db = new Proxy(s.supabase as object, { get: (o, k) => k === 'from' ? (t: string) => { if (t === 'newsletter_sends' && ++asked === 2) s.data.newsletter_sends[0].begin_at = fresh; return (o as { from: (t: string) => unknown }).from(t) } : Reflect.get(o, k) })

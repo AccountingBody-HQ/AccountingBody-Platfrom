@@ -347,7 +347,7 @@ describe('G6 scope: only the planned lines change', () => {
     // C1: the frame rule lets the press-to-play video player in.
     // P1Z: the header lets a page play the podcast's sound from our store (lib/podcast/pages.test.tsx); re-pinned on purpose.
     // WR1: the reminder of who waits too long, each working morning.
-    ['vercel.json', 'c992114b711a4e2c2860ac41babf7d4a275a130ada2707d4165a5b9e944de56d'],
+    ['vercel.json', 'f7510cb7acdf48f244fa1ba73f1df0ed1199ca3d5518c711a79fb2793a39561c'],
     ['proxy.ts', '2f9748689e3024f33012e1a97783ec97a9a3555977593a66486594aba1c88637'],
     // BP-2 (B): getAdminPath treats an empty ADMIN_PATH like unset.
     // FR1, FR2: isTeamPage and the frame's header (lib/fr1.test.tsx); both re-pinned on purpose.

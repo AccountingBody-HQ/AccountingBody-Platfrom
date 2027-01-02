@@ -40,3 +40,11 @@ export function waitingSince(db: SupabaseClient, kind: WaitingRecord) {
   const q = db.from(KINDS[kind].table).select('created_at')
   return (KINDS[kind].rule(q as unknown as Q) as unknown as typeof q).order('created_at', { ascending: true }).limit(1)
 }
+/** IM2: since when each waits whom we have to answer: the moment the page's promise begins (the address confirmed, the decision made), or the day the record was made where no such moment is kept. Days alone, and no other column. */
+const BEGINS = { candidates: 'verified_at', firms: 'confirmed_at', firmsReview: 'confirmed_at', untoldCandidates: 'reviewed_at', untoldFirms: 'reviewed_at', untoldJobs: 'updated_at', sendAsks: 'started_at' } as const satisfies Partial<Record<WaitingRecord, string>>
+export const WAITING_DAYS_MOST = 1000
+export async function waitingDays(db: SupabaseClient, kind: WaitingRecord): Promise<{ days: string[]; error: unknown }> {
+  const begins = (BEGINS as Partial<Record<WaitingRecord, string>>)[kind], q = db.from(KINDS[kind].table).select(begins ? `created_at, ${begins}` : 'created_at')
+  const { data, error } = await (KINDS[kind].rule(q as unknown as Q) as unknown as typeof q).order('created_at', { ascending: true }).limit(WAITING_DAYS_MOST)
+  return { error, days: ((data ?? []) as unknown as Record<string, string | null>[]).map(r => (begins && r[begins]) || r.created_at).filter((d): d is string => typeof d === 'string') }
+}
