@@ -260,7 +260,7 @@ export const KEYWORD_TAXONOMY = {
     'crypto accounting', 'digital assets finance', 'revenue operations',
     'finance transformation', 'financial operations',
     'finance operations', 'insolvency', 'restructuring',
-    'forensic account', 'pension accountant',
+    'forensic account', 'pension accountant', 'pensions administrator', 'reconciliations',
   ],
 
   // ── Study & graduate ──────────────────────────────────────────────────────
@@ -322,6 +322,16 @@ export const OTHER_TRADE = new RegExp('\\b(?:' + [
   'teacher', 'teaching', 'tutor', 'lecturer', 'nursery', 'childcare', 'chef', 'cook', 'kitchen', 'waiter', 'waitress', 'barista', 'bar staff', 'hotel', 'restaurant',
   'store (?:manager|assistant)', 'shop', 'merchandis\\w+', 'cashier', 'retail assistant', 'estate agent', 'lettings?', 'surveyor', 'solicitor', 'lawyer', 'paralegal', 'legal counsel', 'attorney', 'legal',
   'construction', 'site manager', 'quantity surveyor', 'document controller', 'production', 'quality (?:assurance|control)', 'laborator\\w+', 'scientist', 'chemist', 'health and safety', 'environmental', 'farm', 'gardener', 'personal trainer', 'stylist', 'hairdresser', 'beautician',
+].join('|') + ')\\b', 'i')
+
+// RL2: titles that are another trade even when they name ours ("Payroll Software Engineer", "Finance Recruiter", "Insolvency
+// Solicitor"): asked first. Every other title that names both ("Finance & HR Officer", "Accounts and Sales Administrator")
+// is decided by its description.
+export const OTHER_TRADE_OUTRIGHT = new RegExp('\\b(?:' + [
+  'sales (?:manager|executive|representative|rep|advis[eo]r|director|lead|consultant|specialist|associate|agent|development)', '(?:head|director|vp) of sales', 'telesales', 'account executive', 'business development', '(?:head|director|vp) of marketing', 'digital marketing', 'marketing (?:manager|executive|director|officer|assistant|specialist|lead|coordinator|analyst)', 'product (?:manager|owner|designer|marketing)',
+  'software (?:account|sales|test\\w*|architect|support|implementation)', 'engineer', 'developer', 'devops', 'programmer', 'architect', 'data scientist', 'machine learning', 'scrum',
+  'recruiter', 'recruitment (?:consultant|manager|partner|coordinator|resourcer|specialist|advis[eo]r|lead)', 'talent acquisition', 'solicitor', 'lawyer', 'paralegal', 'attorney', 'legal counsel',
+  'food safety', 'quality (?:assurance|control|management)', 'trade compliance', 'environmental', 'health and safety', 'clinical', 'nurse', 'teacher', 'driver',
 ].join('|') + ')\\b', 'i')
 
 // Curated subset for API provider query terms — roles and qualifications only.

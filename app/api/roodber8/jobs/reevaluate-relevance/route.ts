@@ -77,6 +77,8 @@ export async function POST(req: NextRequest) {
     .from('jobs')
     .select('id, title, description, slug, company_name')
     .eq('status', 'active')
+    // RL2: an employer's own listing was read and approved by a person: this rule never closes it.
+    .neq('source', 'employer')
 
   if (providerId) {
     query = query.eq('provider_id', providerId)

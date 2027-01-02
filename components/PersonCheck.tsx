@@ -2,8 +2,9 @@
 // The person-check widget (Cloudflare Turnstile) for a public form.
 //
 // Renders into its own container with Cloudflare's api.js, and waits for that script.
-// SP1: the script comes with the first form that is drawn, once for the whole visit, and
-// not with every page: a page that is only read makes no contact with Cloudflare. Every public form
+// SP1: the script comes with the first form that is drawn, once for the whole visit. SP2: the newsletter's small form
+// stands at the foot of EVERY page, so there (`whenNear`) it comes only when somebody touches that form or moves into it
+// with the keyboard or the mouse: a page that is only read makes no contact with Cloudflare. Every public form
 // uses this component; none draws the widget by hand (GH2).
 //
 // `token()` gives the token for ONE submission. Pressed before Cloudflare has
@@ -49,7 +50,12 @@ export type PersonCheckHandle = { token: () => Promise<string>; reset: () => voi
 type Props = {
   // The server's decision for the second site, where the screen has it.
   isEthioTax?: boolean
+  // SP2: wait for somebody to come near the form before anything is asked of Cloudflare.
+  whenNear?: boolean
 }
+
+/** What tells that somebody comes near a form: a finger, the mouse, the keyboard. */
+const NEAR = ['pointerenter', 'pointerdown', 'focusin'] as const
 
 function removeWidget(id: string) {
   if (!window.turnstile || !('remove' in window.turnstile)) return
@@ -60,11 +66,13 @@ function removeWidget(id: string) {
   }
 }
 
-const PersonCheck = forwardRef<PersonCheckHandle, Props>(function PersonCheck({ isEthioTax }, ref) {
+const PersonCheck = forwardRef<PersonCheckHandle, Props>(function PersonCheck({ isEthioTax, whenNear = false }, ref) {
   const container = useRef<HTMLDivElement | null>(null)
   const widgetId = useRef<string | null>(null)
   const [box] = useState(() => tokenBox())
   const isEthioTaxRef = useRef(isEthioTax)
+  /** Begins the waiting for the script; asked again after it ended without one, it begins anew. */
+  const begin = useRef<() => void>(() => {})
 
   useEffect(() => {
     isEthioTaxRef.current = isEthioTax
@@ -92,6 +100,7 @@ const PersonCheck = forwardRef<PersonCheckHandle, Props>(function PersonCheck({ 
 
   useImperativeHandle(ref, () => ({
     token() {
+      begin.current()
       renderIfNeeded()
       return box.token()
     },
@@ -118,27 +127,41 @@ const PersonCheck = forwardRef<PersonCheckHandle, Props>(function PersonCheck({ 
 
   // Waits for window.turnstile: every tenth of a second at first, every second later, for two minutes.
   useEffect(() => {
-    // A form on another page, or one drawn anew after the last refusal, may ask again; the second form of a page does not begin the count anew.
-    if (askedOn !== window.location.pathname || (asks >= MOST_ASKS && !document.getElementById(SCRIPT_ID))) { asks = 0; askedOn = window.location.pathname }
-    bringScript(0)
-    const start = Date.now()
     let timeoutId: ReturnType<typeof setTimeout> | undefined
-    let cancelled = false
+    let cancelled = false, running = false
 
-    const tryRender = () => {
-      if (cancelled || widgetId.current !== null) return
-      if (container.current && window.turnstile) {
-        renderIfNeeded()
-        return
+    begin.current = () => {
+      if (cancelled || running || widgetId.current !== null) return
+      running = true
+      // A form on another page, or one drawn anew after the last refusal, may ask again; the second form of a page does not begin the count anew.
+      if (askedOn !== window.location.pathname || (asks >= MOST_ASKS && !document.getElementById(SCRIPT_ID))) { asks = 0; askedOn = window.location.pathname }
+      bringScript(0)
+      const start = Date.now()
+
+      const tryRender = () => {
+        if (cancelled || widgetId.current !== null) return
+        if (container.current && window.turnstile) {
+          renderIfNeeded()
+          return
+        }
+        const waited = Date.now() - start
+        bringScript(waited)
+        // All asks were refused: the waiting ends, and the next press on Send (or the next finger on the form) begins it anew.
+        const refused = asks >= MOST_ASKS && waited > MOST_ASKS * 5_000 && !document.getElementById(SCRIPT_ID)
+        if (waited < SCRIPT_WAIT_MS && !refused) timeoutId = setTimeout(tryRender, waited < 10_000 ? 100 : 1000)
+        else running = false
       }
-      const waited = Date.now() - start
-      bringScript(waited)
-      if (waited < SCRIPT_WAIT_MS) timeoutId = setTimeout(tryRender, waited < 10_000 ? 100 : 1000)
+      tryRender()
     }
-    tryRender()
+
+    const form = whenNear ? container.current?.closest('form') ?? null : null
+    const near = () => begin.current()
+    if (form) for (const sign of NEAR) form.addEventListener(sign, near)
+    else begin.current()
 
     return () => {
       cancelled = true
+      if (form) for (const sign of NEAR) form.removeEventListener(sign, near)
       if (timeoutId) clearTimeout(timeoutId)
       const id = widgetId.current
       widgetId.current = null

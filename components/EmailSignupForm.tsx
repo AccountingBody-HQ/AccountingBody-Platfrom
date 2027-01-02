@@ -80,7 +80,7 @@ export default function EmailSignupForm({ isEthioTax = false }: { isEthioTax?: b
       {/* Honeypot */}
       <input type="text" value={honeypot} onChange={e => setHoneypot(e.target.value)} style={{ display: 'none' }} tabIndex={-1} autoComplete="off" aria-hidden="true" />
       {/* Turnstile invisible widget */}
-      <PersonCheck ref={personCheck} isEthioTax={isEthioTax} />
+      <PersonCheck ref={personCheck} isEthioTax={isEthioTax} whenNear />
       {status === 'error' && (
         <p role="alert" className="text-red-400 text-xs text-center">{errorMsg || 'Something went wrong. Please try again.'}</p>
       )}

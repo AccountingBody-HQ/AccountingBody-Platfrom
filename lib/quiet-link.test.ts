@@ -43,6 +43,16 @@ describe('the cookie notice is seen at once, and never by one who has chosen', (
   it('the script says nothing but our own words', () => { expect(CONSENT_EARLY).not.toMatch(/https?:|cookie\b(?!_)|fetch|XMLHttp|<\//) })
 })
 
+describe('SP2: the security check waits for somebody', () => {
+  it('the forms that stand on pages which are only read ask for it when somebody comes near, and no page of the site draws it otherwise in its frame', () => {
+    for (const f of ['components/layout/Footer.tsx', 'components/EmailSignupForm.tsx']) expect(read(f).match(/<PersonCheck [^>]*>/g), f).toEqual(['<PersonCheck ref={personCheck} isEthioTax={isEthioTax} whenNear />'])
+    const s = read('components/PersonCheck.tsx'); expect(s).toContain("const NEAR = ['pointerenter', 'pointerdown', 'focusin'] as const"); expect(s).toContain('if (form) for (const sign of NEAR) form.addEventListener(sign, near)\n    else begin.current()'); expect(s).toMatch(/token\(\) \{\s*begin\.current\(\)/)
+  })
+  it('a choice made elsewhere, or before the page\'s code came, counts here', () => {
+    const n = read('components/CookieConsent.tsx'); expect(n).toContain("if (stored === 'declined') clearGoogleCookies()"); expect(n).toContain('if (e.key === CONSENT_KEY) elsewhere()'); expect(n).toContain('if (e.persisted) elsewhere()'); expect(n).toContain('if (thirdPartyLoaded()) window.location.reload()')
+  })
+})
+
 describe('the page does not move when the fonts come', () => {
   it('each of the two fonts has a stand-in of its own width, asked before the system\'s', () => {
     const css = read('app/globals.css'); for (const f of ['DM Sans Fallback', 'DM Sans Fallback Android', 'DM Serif Display Fallback']) expect(css).toMatch(new RegExp(`font-family: '${f}';\\n  src: local\\([^;]+;\\n  size-adjust: 10[0-9]|11[0-9]`))

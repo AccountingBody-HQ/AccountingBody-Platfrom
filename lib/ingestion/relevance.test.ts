@@ -1,8 +1,8 @@
 // RL1: which jobs the import takes for accounting and finance work.
-import { readFileSync } from 'fs'
+import { existsSync, readFileSync, readdirSync } from 'fs'
 import { join } from 'path'
 import { describe, expect, it } from 'vitest'
-import { ACCOUNTING_FINANCE_KEYWORDS, OTHER_TRADE, WIDE_KEYWORDS } from './keywords'
+import { ACCOUNTING_FINANCE_KEYWORDS, OTHER_TRADE, OTHER_TRADE_OUTRIGHT, WIDE_KEYWORDS } from './keywords'
 import { explainRelevance, isRelevantByText } from './validate'
 
 // What nearly every company writes about itself, and what the old rule took for finance: retail, SAP, compliance, expenses.
@@ -17,6 +17,20 @@ describe('the title names accounting or finance: in, whatever the description sa
 describe('the title names another trade: out, also when the advert speaks of finance teams all over', () => {
   for (const t of ['Account Executive', 'Head of Sales', 'Demand Generation Manager', 'Video Content Producer', 'Head of Procurement', 'Software Engineer', 'Retail Store Manager', 'SAP Developer', 'Document Controller', 'Registered Nurse', 'Customer Success Manager', 'Talent Acquisition Partner', 'Insurance Sales Executive', 'Warehouse Operative - Industry', 'Product Designer', 'Legal Counsel', 'Motor Finance Sales Executive', 'Tax Software Account Manager'])
     it(t, () => { expect([isRelevantByText(t, ANY), isRelevantByText(t, SELLS)]).toEqual([false, false]) })
+})
+describe('RL2: a title that names our work and another trade', () => {
+  for (const t of ['Tax Technician', 'Audit Technician, Public Sector']) it(`${t}: a firm's technician is ours`, () => { expect(isRelevantByText(t, ANY)).toBe(true) })
+  for (const t of ['Finance & HR Officer', 'Accounts and Sales Administrator', 'Finance/Procurement Lead', 'Finance, Facilities and Office Manager', 'Tax & Legal Manager'])
+    it(`${t}: its description decides`, () => { expect([isRelevantByText(t, FIN), isRelevantByText(t, ANY)]).toEqual([true, false]) })
+  for (const t of ['HR & Finance Officer', 'Pensions Administrator', 'Reconciliations Associate', 'Sales Ledger Clerk', 'Purchase Ledger and Sales Ledger Controller', 'FP&A Analyst, Supply Chain', 'Accountant / Office Manager', 'Payroll and HR Manager', 'Marketing Finance Business Partner', 'Finance Manager - Northern Recruitment Ltd'])
+    it(`${t}: in by its title`, () => { expect(isRelevantByText(t, ANY)).toBe(true) })
+  for (const t of ['Payroll Software Engineer', 'Billing Systems Developer', 'Treasury Sales Manager', 'Insolvency Solicitor', 'CPA Marketing Manager', 'AML Product Manager', 'Food Safety Auditor', 'Quality Assurance Auditor', 'Trade Compliance Officer', 'Finance Recruiter', 'Recruitment Consultant - Accountancy & Finance'])
+    it(`${t}: another trade, however much finance the advert names`, () => { expect([isRelevantByText(t, FIN), isRelevantByText(t, SELLS)]).toEqual([false, false]) })
+  it('no word of the taxonomy that names accounting or finance is called another trade outright', () => { expect(ACCOUNTING_FINANCE_KEYWORDS.filter(k => !WIDE_KEYWORDS.has(k) && OTHER_TRADE_OUTRIGHT.test(k))).toEqual([]) })
+  it('the team\'s second look never reaches an employer\'s own listing', () => {
+    const team = readdirSync(join(process.cwd(), 'app/api')).find(d => existsSync(join(process.cwd(), 'app/api', d, 'jobs/reevaluate-relevance/route.ts')))!
+    expect(readFileSync(join(process.cwd(), 'app/api', team, 'jobs/reevaluate-relevance/route.ts'), 'utf8')).toMatch(/\.eq\('status', 'active'\)\s*(?:\/\/[^\n]*\n\s*)*\.neq\('source', 'employer'\)/)
+  })
 })
 describe('the title leaves it open: the description decides, by words that name accounting or finance', () => {
   it('a wide word in the title needs one such word; a title that says nothing needs two', () => {
