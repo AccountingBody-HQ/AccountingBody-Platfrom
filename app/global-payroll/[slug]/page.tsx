@@ -123,7 +123,7 @@ export default function GlobalPayrollServicePage() {
   const params = useParams<{ slug: string }>()
   // The site's name as the server read it (the layout above gives it): the HTML and the browser hold the same words.
   const name = brandName(useIsEthioTaxView())
-  const found = services[params.slug]
+  const found = Object.prototype.hasOwnProperty.call(services, params.slug) ? services[params.slug] : undefined
   const service = found && named(found, name)
   if (!service) notFound()
 

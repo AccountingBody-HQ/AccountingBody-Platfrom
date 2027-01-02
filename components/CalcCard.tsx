@@ -1,13 +1,14 @@
 'use client'
 import { useId, useState } from 'react'
+import type { CalcField, CalcResult } from '@/lib/calculators'
 
-interface Field { id: string; label: string; placeholder: string }
-interface Result { label: string; value: string }
+type Field = CalcField
+type Result = CalcResult
 interface CalcCardProps {
   title: string
   tag: string
   description: string
-  fields: Field[]
+  fields: readonly Field[]
   calculate: (values: Record<string, string>) => Result[] | null
 }
 
@@ -29,7 +30,7 @@ export default function CalcCard({ title, tag, description, fields, calculate }:
       <div style={{ height: 4, background: 'linear-gradient(to right, #C9982A, rgba(212,160,23,0.3))' }} />
       <div style={{ padding: 24 }}>
         <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#88671c', background: 'rgba(212,160,23,0.1)', border: '1px solid rgba(212,160,23,0.25)', borderRadius: 20, padding: '3px 10px' }}>{tag}</span>
-        <h2 style={{ fontFamily: 'DM Serif Display, serif', fontSize: '1.25rem', color: 'var(--brand-ink, #0C1A3D)', margin: '12px 0 6px', lineHeight: 1.2 }}>{title}</h2>
+        <h3 style={{ fontFamily: 'DM Serif Display, serif', fontSize: '1.25rem', color: 'var(--brand-ink, #0C1A3D)', margin: '12px 0 6px', lineHeight: 1.2 }}>{title}</h3>
         <p style={{ fontSize: 13, color: '#64748B', lineHeight: 1.6, marginBottom: 20 }}>{description}</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 20 }}>
           {fields.map(f => (
@@ -38,6 +39,7 @@ export default function CalcCard({ title, tag, description, fields, calculate }:
               <input
                 id={`${uid}${f.id}`}
                 type="number"
+                step="any"
                 value={values[f.id] ?? ''}
                 onChange={e => handleChange(f.id, e.target.value)}
                 placeholder={f.placeholder}
@@ -46,18 +48,20 @@ export default function CalcCard({ title, tag, description, fields, calculate }:
             </div>
           ))}
         </div>
+        <div role="status" aria-live="polite">
         {results && results.length > 0 && (
           <div style={{ background: 'var(--brand-surface, #0C1A3D)', borderRadius: 12, padding: 16, marginBottom: 12 }}>
             {results.map((r, i) => (
-              <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: i > 0 ? 8 : 0, borderTop: i > 0 ? '1px solid rgba(255,255,255,0.07)' : 'none', marginTop: i > 0 ? 8 : 0 }}>
+              <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingTop: i > 0 ? 8 : 0, borderTop: i > 0 ? '1px solid rgba(255,255,255,0.07)' : 'none', marginTop: i > 0 ? 8 : 0 }}>
                 <span style={{ fontSize: 12, color: 'var(--brand-muted-text, rgba(255,255,255,0.5))' }}>{r.label}</span>
-                <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--brand-gold-text, #C9982A)' }}>{r.value}</span>
+                <span style={{ fontSize: 15, fontWeight: 800, color: 'var(--brand-gold-text, #C9982A)', textAlign: 'right', overflowWrap: 'anywhere' }}>{r.value}</span>
               </div>
             ))}
           </div>
         )}
+        </div>
         {Object.keys(values).length > 0 && (
-          <button onClick={reset} style={{ fontSize: 11, fontWeight: 700, color: '#475569', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>Clear</button>
+          <button type="button" onClick={reset} style={{ fontSize: 11, fontWeight: 700, color: '#475569', background: 'none', border: 'none', cursor: 'pointer', padding: '8px 0', minHeight: 32 }}>Clear<span className="sr-only">: {title}</span></button>
         )}
       </div>
     </div>

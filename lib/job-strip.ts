@@ -66,13 +66,16 @@ const WORD = "\\p{Lu}[\\p{L}'\\u2019-]+", CALLED = `${WORD}(?:[ \\t]+(?:\\p{Lu}\
 const TITLED = new RegExp(`(?<![\\p{L}\\p{N}])(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof(?:essor)?|Ato|W/ro|W/rt|W/o|W/t|Weyzero|Weizero|Woizero|Weyzerit|Woizerit)\\.?[ \\t]+${CALLED}`, 'gu')
 const BESIDE = new RegExp(`(?<![\\p{L}\\p{N}])((?:[Cc]ontact|[Ee]-?mail|[Cc]all|[Rr]ing|[Aa]sk for|[Ss]peak (?:to|with)|[Tt]alk to|[Ww]rite to|[Rr]eport(?:s|ing)?(?: directly)? to|[Aa]ttention(?: of)?|FAO|[Aa]ttn|[Nn]ame|[Pp]erson|[Mm]anager|[Dd]irector|[Pp]artner|[Rr]ecruiter|[Rr]egards|[Ss]incerely)[ \\t]*[:,.-]?\\s+)(${CALLED})`, 'gu')
 /** Every word of a name field that may be a person's own: also when name and role are written in one breath ("Jane Smith HR Manager", DS2). */
-export const ownWords = (field: string): string[] => [...new Set(field.replace(TITLE, '').split(/[^\p{L}'\u2019-]+/u).filter(w => w.length >= (/^[\p{Script=Latin}'\u2019-]+$/u.test(w) ? 3 : 2) && !NO_PERSON.test(w) && !/^(?:the|and|for|human|general|regional|global|group|lead)$/i.test(w)))]
+export const ownWords = (field: string): string[] => [...new Set(field.replace(TITLE, '').split(/[^\p{L}'\u2019-]+/u).filter(w => w.length >= (/^[\p{Script=Latin}'\u2019-]+$/u.test(w) ? 3 : 2) && !NO_PERSON.test(w) && !/^(?:the|and|for|from|with|our|your|this|that|via|please|dear|all|new|not|who|any|human|general|regional|global|group|lead)$/i.test(w)))]
+/** Places of two or three words that stand behind a role in many posts ("Finance Manager Addis Ababa"). Any other place goes with the names: too much rather than too little. */
+const PLACE = /^(?:Addis Ababa|Dire Dawa|Bahir Dar|New (?:York|Jersey|Delhi|Zealand)|(?:Los|San) [A-Z][a-z]+|Hong Kong|Cape Town|Abu Dhabi|Kuala Lumpur|Tel Aviv|Milton Keynes|Greater (?:London|Manchester)|(?:Central|North|South|East|West) London|South Africa|Saudi Arabia|United (?:Kingdom|States|Arab Emirates)|Northern Ireland|East Africa|Sri Lanka)$/
 /** Capital words without the people among them: two or more in a row that are no role are a name, before a role or behind it ("Jane Smith Finance Manager", DS2; "HR Manager Jane Smith", MA1). */
 const rolesOnly = (words: string): string => {
-  const out: string[] = []; let run: string[] = []
-  const end = () => { out.push(...(run.length > 1 ? [ERASED_NAME] : run)); run = [] }
-  for (const w of words.split(/\s+/)) if (NO_PERSON.test(w)) { end(); out.push(w) } else run.push(w)
-  end(); return out.join(' ')
+  // The spaces between the words are kept as they were: the desk takes a changed text for one that held a person (CA1).
+  const parts = words.split(/(\s+)/); let out = '', run: string[] = []
+  const end = () => { const names = run.filter(p => p.trim() !== ''), all = run.join(''); out += names.length > 1 && !PLACE.test(names.join(' ')) ? all.slice(0, all.length - all.trimStart().length) + ERASED_NAME + all.slice(all.trimEnd().length) : all; run = [] }
+  for (const p of parts) if (p.trim() !== '' && NO_PERSON.test(p)) { end(); out += p } else run.push(p)
+  end(); return out
 }
 /** The address of a person's own page on a network. */
 export const isProfile = (address: string): boolean => new RegExp(PROFILE.source, 'iu').test(address)

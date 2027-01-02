@@ -16,6 +16,7 @@ import { ownerCanonical } from '@/lib/canonical'
 import { PageHeader } from '@/components/page/PageHeader'
 import { EmptyState } from '@/components/page/EmptyState'
 import { siteTexts } from '@/lib/et-wording'
+import { firstWords } from '@/lib/first-words'
 
 export const dynamic = 'force-dynamic'
 
@@ -56,7 +57,7 @@ export default async function PracticeQuestionsPage({
 }) {
   const headersList  = await headers()
   const isEthioTax   = headersList.get('x-et-platform') === 'ethiotax'
-  const sp           = await searchParams
+  const sp           = firstWords(await searchParams)
   const difficulty   = sp.difficulty ?? ''
   const search       = sp.search ?? ''
   const page         = parseListPage(sp.page)

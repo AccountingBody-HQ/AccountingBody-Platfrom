@@ -16,6 +16,7 @@ import { UNTOLD, UNTOLD_LABEL, untoldIn } from '@/lib/decision-told'
 import { candidateReplySubject } from '@/lib/freelancing-pathway'
 import { Users, Search } from 'lucide-react'
 import { CandidateActionButtons } from '@/components/roodber8/CandidateActions'
+import { firstWords } from '@/lib/first-words'
 
 export const dynamic = 'force-dynamic'
 
@@ -97,7 +98,7 @@ export default async function CandidatesPage({
   searchParams: Promise<{ search?: string; status?: string; platform?: string; role?: string }>
 }) {
   await requireAdmin()
-  const sp         = await searchParams
+  const sp         = firstWords(await searchParams)
   const safeSearch = (sp.search ?? '').replace(/[,()]/g, '')
   const status     = sp.status   ?? ''
   const platform   = sp.platform ?? ''

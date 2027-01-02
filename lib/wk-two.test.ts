@@ -177,7 +177,7 @@ describe('the search of the site', () => {
   it('a failed or refused search is told, with a way to try again, never as "No results"', () => {
     expect(client).toContain("if (!res.ok) { if (res.status === 429) why = 'busy'; throw new Error('search failed') }")
     expect(client).toContain('setProblem(why)'); expect(client).toContain("setProblem(data.failed === true ? 'failed' : null)")
-    expect(client).toContain(": problem ? 'The search did not work just now' : <>No results for"); expect(client).toContain('onClick={() => setAgain(n => n + 1)}')
+    expect(client).toContain(": problem ? 'The search did not work just now' : <>{activeType === 'all' && jobs.length > 0 ? 'No study material' : NOTHING[none ? 'all' : activeType]} for"); expect(client).toContain('onClick={() => setAgain(n => n + 1)}')
     expect(route).toContain('...(partMissing || articleResults.error || pqResults.error || courseResults.error ? { failed: true } : {}),')
     // WK7: lessons and jobs that failed or came too late count too, and the page says it beside what was found.
     expect(route).toContain('findLessons(words, platform, missed),'); expect(route).toContain('fetchJobsForSearch(rawSearch, platform, missed),')

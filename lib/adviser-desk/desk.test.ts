@@ -259,3 +259,12 @@ describe('migration 0091', () => {
     expect(code).toContain('ADD COLUMN may_approve_jobs boolean NOT NULL DEFAULT false'); expect(code).toContain('GRANT SELECT, INSERT ON TABLE public.adviser_advice TO service_role;'); expect(code).not.toMatch(/GRANT[^;]*(UPDATE|DELETE|ALL)|DROP TABLE|DROP COLUMN|TRUNCATE|\nDELETE|\nUPDATE/)
   })
 })
+
+describe('what md1\'s reading found (CA1)', () => {
+  it('a role and its place are no person, two spaces change nothing, small words of a name field are no name', async () => {
+    const { withoutPeople, ownWords } = await import('../job-strip')
+    for (const same of ['Contact: Finance Manager Addis Ababa', 'Contact: Finance  Manager', 'Report to: Head of Finance', 'Contact: HR  Manager  New York']) expect([same, withoutPeople(same)]).toEqual([same, same])
+    for (const [given, name] of [['Contact: HR Manager Jane Smith', 'Jane'], ['Contact: Jane  Smith  HR Manager', 'Smith'], ['Contact: HR Manager  Abebe Kebede  Addis', 'Abebe']]) { const out = withoutPeople(given); expect([given, out.includes(name), /Manager/.test(out)]).toEqual([given, false, true]) }
+    expect(ownWords('Jane from Selam')).toEqual(['Jane', 'Selam']); expect(ownWords('jane smith')).toEqual(['jane', 'smith']); expect(withoutPeople('We pay from 900 to 1,200 and ask Jane.', { name: 'Jane from Selam' })).toContain('We pay from 900 to 1,200')
+  })
+})

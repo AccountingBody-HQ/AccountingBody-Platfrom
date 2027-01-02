@@ -1069,6 +1069,10 @@ html[data-brand="ethiotax"] ::selection { background-color: #d6e7dd; color: #1A4
 html:has([aria-label="Mobile navigation"][data-open="true"]) #et-wa-btn {
   display: none;
 }
+/* CA1: while the cookie notice stands, the button and "Back to top" both stand above it (on a phone it covered the words of the notice). */
+html[data-consent-open] #et-wa-btn {
+  bottom: calc(150px + var(--consent-height, 0px));
+}
 /* End of ET-10 */
 
 /* W3-5 (D570): on phones the lesson page's fixed "Course Contents" bar must never cover the end of the page

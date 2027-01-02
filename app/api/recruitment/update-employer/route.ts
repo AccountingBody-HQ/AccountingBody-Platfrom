@@ -16,7 +16,7 @@ import { BRIEF_FIELDS, UNREADABLE_BODY_TEXT, cleanFields, postedBody } from "@/l
 export async function POST(req: NextRequest) {
   try {
     const supabase = getServerSupabase("publicWrite")
-    const resend = mailDoor("waited")
+    const resend = mailDoor("team")
     const posted = await postedBody(req)
     if (!posted) return NextResponse.json({ error: UNREADABLE_BODY_TEXT }, { status: 400 })
     const { token } = posted

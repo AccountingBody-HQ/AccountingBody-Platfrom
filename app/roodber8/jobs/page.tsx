@@ -19,6 +19,7 @@ import { londonDate } from '@/lib/admin-records'
 import { UNTOLD, UNTOLD_LABEL } from '@/lib/decision-told'
 import { getAdminJobs, type Job, type JobStatus, type JobSource } from '@/lib/jobs'
 import { Briefcase, ChevronRight, ExternalLink, Search } from 'lucide-react'
+import { firstWords } from '@/lib/first-words'
 
 export const dynamic = 'force-dynamic'
 
@@ -105,7 +106,7 @@ export default async function AdminJobsPage({
   searchParams: Promise<{ search?: string; status?: string; source?: string; page?: string; platform?: string }>
 }) {
   await requireAdmin()
-  const sp = await searchParams
+  const sp = firstWords(await searchParams)
   const safeSearch = (sp.search ?? '').replace(/[,()%]/g, '')
   const status = sp.status ?? ''
   const source = sp.source ?? ''

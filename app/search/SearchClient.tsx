@@ -94,6 +94,16 @@ function getTypeLabel(type: ContentType): string {
   return map[type]
 }
 
+/** An empty list names what is empty: with "Courses" chosen, or with jobs found, "No results" would not be true. */
+const NOTHING: Record<ActiveFilter, string> = { all: 'No results', article: 'No articles', practicePost: 'No practice questions', course: 'No courses', lesson: 'No lessons', news: 'No news', jobs: 'No jobs' }
+
+/** One sentence on what was found. */
+export function foundWords(results: number, jobs: number, query: string, type: ActiveFilter = 'all'): string {
+  const n = (k: number, one: string, many: string) => `${k.toLocaleString('en-GB')} ${k === 1 ? one : many}`
+  const parts = [...(type !== 'jobs' && results > 0 ? [n(results, 'result', 'results')] : []), ...(jobs > 0 ? [n(jobs, 'matching job', 'matching jobs')] : [])]
+  return `${parts.length ? parts.join(' and ') : NOTHING[type]} for “${query.trim()}”.`
+}
+
 function getTypeBadgeClass(type: ContentType): string {
   const map: Record<ContentType, string> = {
     all:            'bg-slate-100 text-slate-700 border-slate-200',
@@ -231,7 +241,7 @@ function JobsPanel({ jobs, jobsTotal, query, jobsSearchQuery, isJobsOnly }: {
         href={`/jobs/listings?search=${encodeURIComponent(linkQuery)}`}
         className="flex items-center justify-center h-10 px-4 rounded-lg bg-navy-950 text-white text-sm font-semibold hover:bg-navy-900 transition-colors"
       >
-        See all {jobsTotal.toLocaleString()} matching job{jobsTotal === 1 ? '' : 's'}
+        See all {jobsTotal.toLocaleString('en-GB')} matching job{jobsTotal === 1 ? '' : 's'}
       </Link>
     </aside>
   )
@@ -285,6 +295,9 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
       setSearched(false)
       setLoading(false)
       setProblem(null)
+      setActiveType(now => (query.trim() === '' ? 'all' : now))
+      // CA1: the address forgets the words too, or a reload, or the way back from another page, brings them again.
+      if (query.trim() === '' && new URLSearchParams(window.location.search).has('q')) router.replace('/search', { scroll: false })
       return
     }
     setLoading(true)
@@ -327,6 +340,8 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
     return () => { current = false; clearTimeout(debounceRef.current) }
   }, [query, router, again])
 
+  // Nothing of any kind was found: then the kind chosen for an earlier search is not to blame.
+  const none = results.length === 0 && jobs.length === 0
   const countFor = (type: ContentType) =>
     results.filter(r => inFilter(r, type)).length
 
@@ -415,6 +430,9 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
             </div>
           )}
 
+          {/* What a search found, told to a person who hears the page (the cards below appear without a word). */}
+          <p role="status" className="sr-only">{searched && !loading && !problem ? foundWords(displayed.length, activeType === 'all' || activeType === 'jobs' ? jobsTotal : 0, query, none ? 'all' : activeType) : ''}</p>
+
           {query.trim().length >= 2 && (
             <>
               {/* Filter row sits directly under the search box (previous
@@ -460,7 +478,7 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
                       Jobs
                       <span className={`text-xs px-1.5 py-0.5 rounded-full ${
                         activeType === 'jobs' ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
-                      }`}>{jobsTotal.toLocaleString()}</span>
+                      }`}>{jobsTotal.toLocaleString('en-GB')}</span>
                     </button>
                   )}
                 </div>
@@ -494,9 +512,9 @@ export function SearchInner({ isEthioTax, qualifications = BUILT_IN_SEARCH_QUALI
                             <path strokeLinecap="round" strokeWidth="1.5" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                           </svg>
                         </div>
-                        <h2 className="font-display text-xl text-navy-950 mb-2">{problem === 'busy' ? 'Too many searches in one minute' : problem ? 'The search did not work just now' : <>No results for &ldquo;{query}&rdquo;</>}</h2>
+                        <h2 className="font-display text-xl text-navy-950 mb-2">{problem === 'busy' ? 'Too many searches in one minute' : problem ? 'The search did not work just now' : <>{activeType === 'all' && jobs.length > 0 ? 'No study material' : NOTHING[none ? 'all' : activeType]} for &ldquo;{query}&rdquo;</>}</h2>
                         <p className="text-slate-500 text-sm max-w-sm mx-auto mb-6" role={problem ? 'alert' : undefined}>
-                          {problem === 'busy' ? 'Please wait a minute, then try again.' : problem ? 'It could not be finished. Please check your connection and try again in a moment, or browse by qualification.' : 'Try a shorter term, check your spelling, or browse by qualification.'}
+                          {problem === 'busy' ? 'Please wait a minute, then try again.' : problem ? 'It could not be finished. Please check your connection and try again in a moment, or browse by qualification.' : activeType === 'all' && jobs.length > 0 ? 'The jobs that match are on this page. For study material, try a shorter term or browse by qualification.' : 'Try a shorter term, check your spelling, or browse by qualification.'}
                         </p>
                         {problem && (
                           <button type="button" onClick={() => setAgain(n => n + 1)} className="h-11 px-5 mb-6 rounded-lg text-sm font-semibold bg-navy-950 text-white hover:bg-navy-900 transition-colors">Try again</button>

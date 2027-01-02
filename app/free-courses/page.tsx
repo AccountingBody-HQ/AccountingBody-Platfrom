@@ -15,6 +15,7 @@ import { brandText } from '@/lib/et-wording'
 import { courseTitleFor, countLabel } from '@/lib/course-display'
 import { PageHeader } from '@/components/page/PageHeader'
 import { siteTexts } from '@/lib/et-wording'
+import { firstWords } from '@/lib/first-words'
 
 export async function generateMetadata(): Promise<Metadata> {
   return {
@@ -41,7 +42,7 @@ const WHY_FREE = [
 // ── Page ───────────────────────────────────────────────────────────────────────
 
 export default async function FreeCoursesPage({ searchParams }: { searchParams: Promise<{ level?: string }> }) {
-  const query = await searchParams
+  const query = firstWords(await searchParams)
   const headersList = await headers()
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'
   const allCourses = siteTexts(await getPublishedCoursesOrThrow('ab'), isEthioTax)

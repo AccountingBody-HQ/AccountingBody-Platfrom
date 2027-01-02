@@ -3,6 +3,7 @@ import { ownerCanonical } from '@/lib/canonical'
 import { getRequestBrand } from '@/lib/brand-server'
 import { EthioTaxViewProvider } from '@/components/EthioTaxViewContext'
 import { brandText } from '@/lib/et-wording'
+import { CALC_INTRO } from '@/lib/calculators'
 
 // page.tsx here is 'use client' and cannot export generateMetadata itself —
 // this layout supplies its title (the root template adds the brand), its
@@ -13,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const { isEthioTax } = await getRequestBrand()
   return {
     title: 'Accounting Calculators',
-    description: brandText(isEthioTax, '24 free instant calculators for accounting and finance students. Results update as you type. No sign-up required.'),
+    description: brandText(isEthioTax, CALC_INTRO),
     ...ownerCanonical('accountingbody', '/calculators'),
   }
 }
