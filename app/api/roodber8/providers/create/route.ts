@@ -94,7 +94,7 @@ export async function POST(req: NextRequest) {
 
   // ── Optional fields (defaults per spec) ────────────────────────────────
   const sourceName = stringOrNull(b.source_name)
-  const providerType = stringOrNull(b.provider_type)
+  const providerType = stringOr(b.provider_type, 'api_rest')   // the column's own default; it may not be empty
   const authType = stringOr(b.auth_type, 'none')
   const authConfig = recordOrNull(b.auth_config)
   const requestConfig = recordOrNull(b.request_config)

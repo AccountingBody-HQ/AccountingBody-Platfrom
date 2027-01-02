@@ -325,6 +325,14 @@ describe('confirmation link', () => {
     expect(subscriberWrites()).toEqual([])
   })
 
+  it('TB1: a confirmed reader who confirms once more: the press is kept, she is told that she is on the list, and nothing else changes', async () => {
+    const before = { status: 'subscribed', subscribed_at: '2027-01-05T00:00:00.000Z', updated_at: '2026-06-01T08:00:00.000Z' }
+    const result = await confirm(pending(before))
+    expect(result.headers.get('location')).toBe(SITE + '/?confirmed=already')
+    expect(subscribers()[0]).toMatchObject({ status: 'subscribed', subscribed_at: before.subscribed_at, last_confirmation_sent_at: '2026-05-30T09:00:00.000Z', confirmed_at: '2026-06-01T09:00:00.000Z', confirmation_token: null })
+    expect(mail.sent).toEqual([])
+  })
+
   it('NL4: a row that says subscribed with no confirmation on record is put on record by the press', async () => {
     // Its owner signed up again an hour ago: the sign-up stored the token and left the row as it was.
     const token = pending({ status: 'subscribed', last_confirmation_sent_at: null, subscribed_at: '2026-01-05T00:00:00.000Z', updated_at: '2026-06-01T08:00:00.000Z' })

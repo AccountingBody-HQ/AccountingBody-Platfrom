@@ -9,6 +9,7 @@ import { guardCachedRead } from '@/lib/cache-guard'
 import { reportServerError } from '@/lib/report-error'
 import { problemCode } from '@/lib/job-expiry'
 import { errorCode } from '@/lib/recycle-bin'
+import { placeText } from '@/lib/place-text'
 
 // Reads used by public pages and APIs use the public read limit (the
 // default); the whole-table counts and the job search use the heavy read
@@ -353,8 +354,8 @@ export async function getActiveDirectJobs(params: GetActiveDirectJobsParams): Pr
     if (search && search.trim()) {
       countQuery = countQuery.textSearch('search_vector', search.trim(), { type: 'websearch' })
     }
-    if (location && location.trim()) {
-      countQuery = countQuery.ilike('location_text', `%${location.trim()}%`)
+    if (location && placeText(location)) {
+      countQuery = countQuery.ilike('location_text', `%${placeText(location)}%`)
     }
     if (locationCountry && locationCountry !== 'all') {
       countQuery = countQuery.eq('location_country', locationCountry)
@@ -404,7 +405,7 @@ export async function getActiveDirectJobs(params: GetActiveDirectJobsParams): Pr
   const { data, error } = await supabase.rpc(hideCopies ? 'search_jobs_ranked_primary' : 'search_jobs_ranked', {
     p_platform: platform,
     p_search: search && search.trim() ? search.trim() : null,
-    p_location: location && location.trim() ? location.trim() : null,
+    p_location: placeText(location ?? '') || null,
     p_location_country: locationCountry ?? null,
     p_employment_types: employmentTypes && employmentTypes.length > 0 ? employmentTypes : null,
     p_seniority_levels: seniorityLevels && seniorityLevels.length > 0 ? seniorityLevels : null,
@@ -600,7 +601,7 @@ function defaultListRows(page: ListingFilters) {
 
   if (page.hideCopies) query = query.is('ai_duplicate_of', null)
   if (page.sources && page.sources.length > 0) query = query.in('source', page.sources)
-  if (page.location) query = query.ilike('location_text', `%${page.location}%`)
+  if (page.location && placeText(page.location)) query = query.ilike('location_text', `%${placeText(page.location)}%`)
   if (page.locationCountry && page.locationCountry !== 'all') query = query.eq('location_country', page.locationCountry)
   if (page.employmentTypes && page.employmentTypes.length > 0) query = query.in('employment_type', page.employmentTypes)
   if (page.seniorityLevels && page.seniorityLevels.length > 0) query = query.in('seniority_level', page.seniorityLevels)

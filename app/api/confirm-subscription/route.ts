@@ -53,12 +53,12 @@ async function find(token: string | null): Promise<Found> {
 
   const brand = newsletterBrand(row.platform === "et" ? "et" : "ab")
   if (row.status === "subscribed") {
-    if (row.last_confirmation_sent_at !== null) return { to: go("https://" + brand.domain + "/?confirmed=already") }
     // NL4: the way back on. A row can say 'subscribed' with no confirmation on record (the column's own default; rows from
     // before the double opt-in). No issue is sent to it. When its owner signs up again, the sign-up sends the confirmation
     // e-mail and stores its token on the row, leaving the row as it is; the press of the button then puts the proof on
-    // record. The link lives 7 days like every other: the row's own time of last change is the time the token was stored.
-    if (!isConfirmationFresh(row.updated_at, new Date())) return { to: invalid() }
+    // record. TB1: one whose confirmation IS on record may press again as well: the newer yes counts against an older e-mail
+    // that failed or was marked as spam by mistake (lib/newsletter-returns.ts). The link lives 7 days like every other: the row's own time of last change is the time the token was stored.
+    if (!isConfirmationFresh(row.updated_at, new Date())) return { to: row.last_confirmation_sent_at !== null ? go("https://" + brand.domain + "/?confirmed=already") : invalid() }
     return { row, brand }
   }
   if (!isConfirmationFresh(row.last_confirmation_sent_at, new Date())) return { to: invalid() }
@@ -85,6 +85,8 @@ export async function POST(req: NextRequest) {
   const platform = row.platform === "et" ? "et" : "ab"
 
   const pressedAt = new Date().toISOString()
+  // TB1: a confirmed reader who confirms once more: the press is kept, and nothing else about the subscription changes.
+  const again = row.status === "subscribed" && row.last_confirmation_sent_at !== null
   // An update of the row that was found: a link can never create a row. The
   // place the person signed up is kept; 'footer' only when none was recorded.
   const { data: updated, error: updateError } = await supabase
@@ -94,7 +96,7 @@ export async function POST(req: NextRequest) {
       // NL7: a confirmed subscriber keeps the time they joined the list (the press has its own time below): an issue that is
       // going out over several days goes to those who were on the list when it began, by this time. NL8: only a row that the
       // owner's statement covers was a confirmed subscriber before this press; a later one joins now, and gets the next issue.
-      ...(row.status === "subscribed" && Date.parse(row.subscribed_at ?? "") < Date.parse(OWNER_STATEMENT_AT) ? {} : { subscribed_at: pressedAt }),
+      ...(again || (row.status === "subscribed" && Date.parse(row.subscribed_at ?? "") < Date.parse(OWNER_STATEMENT_AT)) ? {} : { subscribed_at: pressedAt }),
       // NL4: the time of the press itself. It is the person's own consent; the time the confirmation e-mail was sent is not.
       confirmed_at: pressedAt,
       // A row that said 'subscribed' with no confirmation on record has no time of a confirmation e-mail: the press stands
@@ -120,6 +122,8 @@ export async function POST(req: NextRequest) {
     console.error("confirm subscription: save failed", updateError ? errorCode(updateError) : "no-row")
     return go("https://" + brand.domain + "/?confirmed=error")
   }
+
+  if (again) return go("https://" + brand.domain + "/?confirmed=already")
 
   const email = row.email
 

@@ -77,7 +77,7 @@ export async function PATCH(req: NextRequest, { params }: RouteParams) {
   }
 
   const { articleId } = await params
-  const body: unknown = await req.json()
+  const body: unknown = await req.json().catch(() => null)
   const fields = isRecord(body) ? body.fields : undefined
 
   if (!isRecord(fields)) {

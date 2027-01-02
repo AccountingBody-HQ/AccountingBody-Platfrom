@@ -29,9 +29,13 @@ const NUMBERS: readonly (readonly [string, string, number, number])[] = [
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 
 /** The first thing that is wrong with the values sent for a source, in words for the screen; null when all is well. Only what was sent is judged, and only as the forms send it. */
+/** TB1: the names a job's source may have (the rule of the jobs table). A job source with any other name would bring in nothing at all. */
+export const PROVIDER_SOURCES = ['careerjet', 'adzuna', 'scrape', 'manual', 'jobicy', 'reed', 'indeed', 'remotive', 'talent', 'generic', 'generic-rest'] as const
+
 export function providerProblem(sent: Record<string, unknown>): string | null {
   const has = (k: string) => sent[k] !== undefined && sent[k] !== null
   if (has('status') && sent.status !== 'active' && sent.status !== 'paused') return 'The state is “active” or “paused”.'
+  if (has('source_name') && sent.source_name !== '' && !(PROVIDER_SOURCES as readonly unknown[]).includes(sent.source_name)) return `The source name must be one of: ${PROVIDER_SOURCES.join(', ')}. Any other name would bring in no job at all. Left empty, the adapter's own name is taken.`
   if (has('auth_type') && !AUTH_TYPES.includes(String(sent.auth_type))) return 'This kind of key is not known.'
   if (has('pagination_style') && !PAGING.includes(String(sent.pagination_style))) return 'This way of paging is not known.'
   for (const [field, name, least, most] of NUMBERS) {

@@ -52,6 +52,14 @@ afterEach(() => {
 })
 
 describe('consent module (lib/consent.ts)', () => {
+  it('TB1: on an address that a letter gave to one person nothing outside is loaded, and the choice is kept', async () => {
+    for (const [search, loads] of [['?token=abc', 0], ['?edit=abc&x=1', 0], ['?q=token', 1], ['', 1]] as const) {
+      const b = fakeBrowser(); b.window.location = { hostname: 'www.example.test', search }
+      const m = await freshModule()
+      m.writeConsent('accepted'); m.applyConsent(m.readConsent(), { gtmId: 'GTM-X', adsenseId: '' })
+      expect([search, b.scripts.length, m.readConsent()]).toEqual([search, loads, 'accepted'])
+    }
+  })
   it('keeps the stored key and both legacy values', async () => {
     fakeBrowser({ ab_cookie_consent: 'accepted' })
     const m = await freshModule()

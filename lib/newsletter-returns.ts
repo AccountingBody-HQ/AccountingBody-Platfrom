@@ -6,6 +6,7 @@
 //   newsletter's list goes from 'subscribed' to 'bounced' or 'complained' (on both sites). Nothing is deleted. Who confirms the
 //   address anew AFTER that e-mail is a reader again, and an older e-mail never undoes that (PV2: also when he signed up again
 //   while he was still on the list). An e-mail that DID arrive later outweighs an earlier one that did not; a complaint stands.
+//   TB1: a bounce and a complaint keep a day of their own each, and a reader who confirms once more is written down as such.
 // - Nothing of the answer is kept but that one word. Log lines carry a short label and a code, never an address.
 import { reportServerError } from './report-error'
 import { errorCode, findSubscriber, newsletterBrand } from './newsletter-signup'
@@ -45,7 +46,7 @@ export async function readReturns({ supabase, list, since, issue, deadline = Inf
 }): Promise<Returns> {
   const came: Came = { delivered: 0, bounced: 0, complained: 0, waiting: 0, failed: 0 }, off = { bounced: 0, complained: 0 }
   const sender = issue ? newsletterBrand(issue.platform).name + ' <' : '', begun = issue?.started_at ? Date.parse(issue.started_at) : 0
-  const bad = new Map<string, { state: 'bounced' | 'complained'; at: number }>(), arrived = new Map<string, number>()
+  const bad = new Map<string, { bounced: number; complained: number }>(), arrived = new Map<string, number>()
   let after: string | undefined, read = 0, whole = false
   // No time left for a single page: that is said, and never looks like "nobody bounced".
   if (Date.now() >= deadline) return { kind: 'late' }
@@ -66,23 +67,33 @@ export async function readReturns({ supabase, list, since, issue, deadline = Inf
       // A moment that cannot be read proves nothing for or against anybody.
       if (Number.isNaN(at)) continue
       if (end === 'delivered') for (const to of [mail.to].flat()) { const address = to.trim().toLowerCase(); arrived.set(address, Math.max(at, arrived.get(address) ?? 0)) }
-      // The newest word on an address counts once; a complaint weighs more than a bounce.
-      if (end === 'bounced' || end === 'complained') for (const to of [mail.to].flat()) { const address = to.trim().toLowerCase(), old = bad.get(address); if (!old || (end === 'complained' && old.state === 'bounced')) bad.set(address, { state: end, at: Math.max(at, old?.at ?? 0) }) }
+      // TB1: a bounce and a complaint each keep their own newest day: neither may take over the day of the other.
+      if (end === 'bounced' || end === 'complained') for (const to of [mail.to].flat()) { const address = to.trim().toLowerCase(), newest = bad.get(address) ?? { bounced: 0, complained: 0 }; newest[end] = Math.max(newest[end], at); bad.set(address, newest) }
     }
     if (whole || !answer.data.has_more || mails.length === 0) { whole = true; break }
     after = mails[mails.length - 1].id
   }
-  for (const [address, { state, at }] of bad) for (const platform of ['ab', 'et'] as const) {
-    if (state === 'bounced' && (arrived.get(address) ?? 0) > at) continue
-    if (Date.now() >= deadline + WRITE_MS) { whole = false; break }
+  // TB1: the clock is asked before each request, not once for the three of an address.
+  const late = () => Date.now() >= deadline + WRITE_MS
+  rows: for (const [address, newest] of bad) for (const platform of ['ab', 'et'] as const) {
+    // A bounce that a later e-mail outweighed says nothing any more.
+    const bounced = (arrived.get(address) ?? 0) > newest.bounced ? 0 : newest.bounced
+    if (bounced === 0 && newest.complained === 0) continue
+    if (late()) { whole = false; break rows }
     const { row, error } = await findSubscriber(supabase, address, platform, ['subscribed'])
     if (error) { console.error('newsletter returns: row not read', errorCode(error)); reportServerError('admin newsletter returns row not read', error, { area: 'admin' }); return { kind: 'database' } }
     if (!row) continue
+    if (late()) { whole = false; break rows }
     // His last yes, by the e-mail that asked him or by the press that answered it, came after that e-mail: a reader again.
     const { data: yes, error: unread } = await supabase.from('email_subscribers').select('last_confirmation_sent_at, confirmed_at').eq('id', row.id).limit(1)
     if (unread) { console.error('newsletter returns: yes not read', errorCode(unread)); reportServerError('admin newsletter returns yes not read', unread, { area: 'admin' }); return { kind: 'database' } }
     const last = (yes ?? [])[0] as { last_confirmation_sent_at: string | null; confirmed_at: string | null } | undefined
-    if (!last || [last.last_confirmation_sent_at, last.confirmed_at].some(t => t !== null && t !== undefined && Date.parse(t) > at)) continue
+    if (!last) continue
+    const agreed = Math.max(0, ...[last.last_confirmation_sent_at, last.confirmed_at].map(t => momentOf(t ?? '')).filter(t => !Number.isNaN(t)))
+    // A complaint weighs more than a bounce; each only when it is newer than the yes.
+    const state = newest.complained > agreed ? 'complained' : bounced > agreed ? 'bounced' : null
+    if (state === null) continue
+    if (late()) { whole = false; break rows }
     const { data, error: unwritten } = await supabase.from('email_subscribers').update({ status: state, unsubscribed_at: new Date().toISOString() }).eq('id', row.id).eq('status', 'subscribed').select('id')
     if (unwritten) { console.error('newsletter returns: row not written', errorCode(unwritten)); reportServerError('admin newsletter returns row not written', unwritten, { area: 'admin' }); return { kind: 'database' } }
     off[state] += (data ?? []).length

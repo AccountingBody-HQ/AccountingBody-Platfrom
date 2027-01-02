@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
     return signedOutResponse()
   }
 
-  const body: unknown = await req.json()
+  const body: unknown = await req.json().catch(() => null)
   const rawJson = (body as { rawJson?: unknown } | null)?.rawJson
 
   if (!rawJson || typeof rawJson !== 'string' || !rawJson.trim()) {
