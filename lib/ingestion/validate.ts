@@ -1,5 +1,5 @@
 import type { NormalisedJob } from './normalise'
-import { ACCOUNTING_FINANCE_KEYWORDS } from './keywords'
+import { ACCOUNTING_FINANCE_KEYWORDS, OTHER_TRADE, WIDE_KEYWORDS } from './keywords'
 
 export interface ValidationResult {
   valid: NormalisedJob[]
@@ -49,30 +49,39 @@ function buildKeywordMatcher(keyword: string): RegExp {
 const KEYWORD_MATCHERS: { keyword: string; re: RegExp }[] = ACCOUNTING_FINANCE_KEYWORDS
   .map(keyword => ({ keyword, re: buildKeywordMatcher(keyword) }))
 
-// A job is relevant if a taxonomy keyword appears as a whole word
-// in the TITLE, or if at least two distinct keywords appear as
-// whole words in the description. Title matches are decisive;
-// description matches require corroboration, because a single
-// incidental mention ("our accounts team will contact you") is
-// not evidence the ROLE is an accounting or finance role.
+// RL1 (2 January 2027). THE RULE, in the order it is asked:
+//   1. The TITLE names accounting or finance ("Tax Manager", "Payroll Administrator"): in.
+//   2. The title names another trade ("Account Executive", "Software Engineer"): out, whatever the description says.
+//   3. The title holds the plain word itself ("Finance Lead", "Audit Trainee"): in.
+//   4. The title holds only a wide word ("Business Analyst", "Compliance Officer"): in, when the description names accounting
+//      or finance at least once.
+//   5. The title says nothing of either ("Assistant Manager"): in, when the description names it in two different ways.
+// Before, one wide word in a title was enough, and for any title two words out of several hundred in the description, "retail"
+// and "SAP" among them: sellers, buyers and engineers came in by the thousand (LIST.md, the jobs list as a visitor sees it).
 //
-// Takes plain strings (not a NormalisedJob) so callers re-evaluating
-// existing `jobs` table rows — a different shape entirely — don't have
-// to fabricate a fake NormalisedJob just to reuse this logic.
+// Takes plain strings (not a NormalisedJob) so callers re-evaluating existing `jobs` table rows don't have to fabricate one.
+const isWide = (keyword: string): boolean => WIDE_KEYWORDS.has(keyword)
+// 'payroll' in a title IS the role; in a description every employer speaks of it.
+const TITLE_DECIDES: ReadonlySet<string> = new Set(['payroll', 'billing', 'invoicing', 'pricing analyst', 'management reporting', 'cost controller', 'risk analyst', 'compliance officer', 'compliance analyst', 'compliance manager'])
+
+const OF_A_FIRM = /\b(?:tax|audit|accounting|accountancy|payroll|bookkeeping)\b/
+const NAMES_IT = /\b(?:finance|financial|accounting|accountancy|accounts|tax|taxation|audit|auditing|treasury|payroll|bookkeeping|actuarial)\b/
+
+/** The rule's answer with its grounds: the distinct keywords of title and description, and which of the two decided. */
+function weigh(title: string, description: string): RelevanceExplanation {
+  const found = (text: string) => { const t = normaliseForMatching(text); return Array.from(new Set(KEYWORD_MATCHERS.filter(({ re }) => re.test(t)).map(({ keyword }) => keyword))) }
+  const titleMatches = found(title), descriptionMatches = found(description), strong = (list: string[]) => list.filter(k => !isWide(k)).length
+  const say = (relevant: boolean, decidedBy: RelevanceExplanation['decidedBy']) => ({ relevant, titleMatches, descriptionMatches, decidedBy })
+  if (titleMatches.some(k => !isWide(k) || TITLE_DECIDES.has(k))) return say(true, 'title')
+  // A firm's "Tax Account Manager" looks after clients' tax; an "Account Manager" of any other firm sells.
+  const plain = normaliseForMatching(title)
+  if (OTHER_TRADE.test(OF_A_FIRM.test(plain) ? plain.replace(/\baccounts? (?:manager|director|management)\b/g, ' ') : plain)) return say(false, 'none')
+  if (NAMES_IT.test(normaliseForMatching(title))) return say(true, 'title')
+  return strong(descriptionMatches) >= (titleMatches.length > 0 ? 1 : 2) ? say(true, 'description') : say(false, 'none')
+}
+
 export function isRelevantByText(title: string, description: string): boolean {
-  const t = normaliseForMatching(title)
-  for (const { re } of KEYWORD_MATCHERS) {
-    if (re.test(t)) return true
-  }
-  const d = normaliseForMatching(description)
-  let hits = 0
-  for (const { re } of KEYWORD_MATCHERS) {
-    if (re.test(d)) {
-      hits++
-      if (hits >= 2) return true
-    }
-  }
-  return false
+  return weigh(title, description).relevant
 }
 
 export function isAccountingFinanceRelevant(job: NormalisedJob): boolean {
@@ -88,49 +97,9 @@ export interface RelevanceExplanation {
   decidedBy: 'title' | 'description' | 'none'
 }
 
-// Reproduces isRelevantByText's decision EXACTLY — title decisive on one
-// match, description requiring two hits — but scans fully instead of
-// short-circuiting, so it can report every matching keyword.
-//
-// `relevant` mirrors isRelevantByText bit-for-bit, including its one
-// quirk: a handful of keywords appear in more than one taxonomy category
-// (e.g. "treasurer", "head of treasury"), so KEYWORD_MATCHERS contains
-// duplicate entries for them. isRelevantByText's description hit-count
-// is a raw count over KEYWORD_MATCHERS (duplicates included), so a
-// description containing only one such keyword can already reach the
-// 2-hit threshold. `rawDescriptionHits` below replicates that raw count
-// for the `relevant`/`decidedBy` decision, while `descriptionMatches`
-// (and `titleMatches`) are deduplicated for display, per this function's
-// documented contract.
-export function explainRelevance(
-  title: string,
-  description: string
-): RelevanceExplanation {
-  const t = normaliseForMatching(title)
-  const titleMatchSet = new Set<string>()
-  for (const { keyword, re } of KEYWORD_MATCHERS) {
-    if (re.test(t)) titleMatchSet.add(keyword)
-  }
-  const titleMatches = Array.from(titleMatchSet)
-
-  const d = normaliseForMatching(description)
-  const descriptionMatchSet = new Set<string>()
-  let rawDescriptionHits = 0
-  for (const { keyword, re } of KEYWORD_MATCHERS) {
-    if (re.test(d)) {
-      rawDescriptionHits++
-      descriptionMatchSet.add(keyword)
-    }
-  }
-  const descriptionMatches = Array.from(descriptionMatchSet)
-
-  const relevant = titleMatches.length > 0 || rawDescriptionHits >= 2
-  const decidedBy: RelevanceExplanation['decidedBy'] =
-    titleMatches.length > 0 ? 'title'
-      : rawDescriptionHits >= 2 ? 'description'
-      : 'none'
-
-  return { relevant, titleMatches, descriptionMatches, decidedBy }
+// The same rule, with its grounds, for the team's screens.
+export function explainRelevance(title: string, description: string): RelevanceExplanation {
+  return weigh(title, description)
 }
 
 // ── Quality flags ──────────────────────────────────────────────────────────
