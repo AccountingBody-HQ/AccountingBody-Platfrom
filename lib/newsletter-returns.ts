@@ -4,7 +4,8 @@
 //   have: no webhook, no new secret, no tracking pixel, nothing about opening or reading is used or shown.
 // - An address that could not be reached, or whose owner marked an e-mail of ours as spam, gets no further issue: its row on the
 //   newsletter's list goes from 'subscribed' to 'bounced' or 'complained' (on both sites). Nothing is deleted. Who confirms the
-//   address anew AFTER that e-mail is a reader again, and an older e-mail never undoes that.
+//   address anew AFTER that e-mail is a reader again, and an older e-mail never undoes that (PV2: also when he signed up again
+//   while he was still on the list). An e-mail that DID arrive later outweighs an earlier one that did not; a complaint stands.
 // - Nothing of the answer is kept but that one word. Log lines carry a short label and a code, never an address.
 import { reportServerError } from './report-error'
 import { errorCode, findSubscriber, newsletterBrand } from './newsletter-signup'
@@ -15,11 +16,13 @@ type Db = ReturnType<typeof getServerSupabase>
 export type KeptMail = { id: string; to: string[] | string; from: string; subject: string; created_at: string; last_event: string }
 export type MailList = (page: { limit: number; after?: string }) => Promise<{ data: { data: KeptMail[]; has_more: boolean } | null; error: { name?: unknown } | null }>
 export type Came = { delivered: number; bounced: number; complained: number; waiting: number; failed: number }
-export type Returns = { kind: 'read'; read: number; whole: boolean; off: { bounced: number; complained: number }; came: Came } | { kind: 'key' | 'failed' | 'database' }
+export type Returns = { kind: 'read'; read: number; whole: boolean; off: { bounced: number; complained: number }; came: Came } | { kind: 'key' | 'failed' | 'database' | 'late' }
 
 const PAGE = 100
 /** At most this many pages of a hundred in one look. */
 export const MOST_PAGES = 10
+/** PV2: after the last page was asked for, so long at most the rows are written; what is left is found again by the next look. */
+export const WRITE_MS = 12_000
 /** How far back the daily look goes: a complaint can come days after the e-mail. */
 export const RETURNS_DAYS = 7
 const WAIT_MS = 8_000, PAUSE_MS = 600
@@ -42,8 +45,10 @@ export async function readReturns({ supabase, list, since, issue, deadline = Inf
 }): Promise<Returns> {
   const came: Came = { delivered: 0, bounced: 0, complained: 0, waiting: 0, failed: 0 }, off = { bounced: 0, complained: 0 }
   const sender = issue ? newsletterBrand(issue.platform).name + ' <' : '', begun = issue?.started_at ? Date.parse(issue.started_at) : 0
-  const bad = new Map<string, { state: 'bounced' | 'complained'; at: number }>()
+  const bad = new Map<string, { state: 'bounced' | 'complained'; at: number }>(), arrived = new Map<string, number>()
   let after: string | undefined, read = 0, whole = false
+  // No time left for a single page: that is said, and never looks like "nobody bounced".
+  if (Date.now() >= deadline) return { kind: 'late' }
   for (let page = 0; page < MOST_PAGES && Date.now() < deadline; page++) {
     if (page > 0) await pause(PAUSE_MS)
     let answer: Awaited<ReturnType<MailList>>
@@ -58,6 +63,9 @@ export async function readReturns({ supabase, list, since, issue, deadline = Inf
       const at = momentOf(mail.created_at); if (at < since.getTime()) { whole = true; break }
       read++; const end = cameOf(mail.last_event)
       if (issue && at >= begun && mail.subject === issue.subject && mail.from.startsWith(sender)) came[end]++
+      // A moment that cannot be read proves nothing for or against anybody.
+      if (Number.isNaN(at)) continue
+      if (end === 'delivered') for (const to of [mail.to].flat()) { const address = to.trim().toLowerCase(); arrived.set(address, Math.max(at, arrived.get(address) ?? 0)) }
       // The newest word on an address counts once; a complaint weighs more than a bounce.
       if (end === 'bounced' || end === 'complained') for (const to of [mail.to].flat()) { const address = to.trim().toLowerCase(), old = bad.get(address); if (!old || (end === 'complained' && old.state === 'bounced')) bad.set(address, { state: end, at: Math.max(at, old?.at ?? 0) }) }
     }
@@ -65,10 +73,16 @@ export async function readReturns({ supabase, list, since, issue, deadline = Inf
     after = mails[mails.length - 1].id
   }
   for (const [address, { state, at }] of bad) for (const platform of ['ab', 'et'] as const) {
+    if (state === 'bounced' && (arrived.get(address) ?? 0) > at) continue
+    if (Date.now() >= deadline + WRITE_MS) { whole = false; break }
     const { row, error } = await findSubscriber(supabase, address, platform, ['subscribed'])
     if (error) { console.error('newsletter returns: row not read', errorCode(error)); reportServerError('admin newsletter returns row not read', error, { area: 'admin' }); return { kind: 'database' } }
-    // Confirmed anew after that e-mail: a reader again.
-    if (!row || (row.last_confirmation_sent_at && Date.parse(row.last_confirmation_sent_at) > at)) continue
+    if (!row) continue
+    // His last yes, by the e-mail that asked him or by the press that answered it, came after that e-mail: a reader again.
+    const { data: yes, error: unread } = await supabase.from('email_subscribers').select('last_confirmation_sent_at, confirmed_at').eq('id', row.id).limit(1)
+    if (unread) { console.error('newsletter returns: yes not read', errorCode(unread)); reportServerError('admin newsletter returns yes not read', unread, { area: 'admin' }); return { kind: 'database' } }
+    const last = (yes ?? [])[0] as { last_confirmation_sent_at: string | null; confirmed_at: string | null } | undefined
+    if (!last || [last.last_confirmation_sent_at, last.confirmed_at].some(t => t !== null && t !== undefined && Date.parse(t) > at)) continue
     const { data, error: unwritten } = await supabase.from('email_subscribers').update({ status: state, unsubscribed_at: new Date().toISOString() }).eq('id', row.id).eq('status', 'subscribed').select('id')
     if (unwritten) { console.error('newsletter returns: row not written', errorCode(unwritten)); reportServerError('admin newsletter returns row not written', unwritten, { area: 'admin' }); return { kind: 'database' } }
     off[state] += (data ?? []).length

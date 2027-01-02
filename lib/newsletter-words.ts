@@ -32,6 +32,7 @@ export const cameWords = (r: { came: { delivered: number; bounced: number; compl
   return `${parts.join(' · ')}.${gone ? ` ${n(gone)} ${gone === 1 ? 'address was' : 'addresses were'} taken off the list just now.` : ''}${r.whole ? '' : ' Only the newest thousand e-mails were looked at.'}`
 }
 export const CAME_WORDS = {
+  late: 'There was no time left to ask the mail service. Nothing was changed. Try again.',
   key: 'Our key of the mail service may only send, so it cannot be asked what came of an e-mail. The numbers stand on the mail service’s own pages.',
   failed: 'The mail service gave no answer just now. Nothing was changed. Try again in a minute.',
   database: 'The mail service answered, but the list could not be changed just now. Try again in a minute: nothing is done twice.',
