@@ -14,6 +14,7 @@ import {
   BookOpen, ExternalLink, CheckCircle2, FileText,
   Layers, PenLine, FileJson, Search
 } from 'lucide-react'
+import { firstWords } from '@/lib/first-words'
 
 export const dynamic = 'force-dynamic'
 
@@ -100,7 +101,7 @@ export default async function QuestionsLibraryPage({
 }) {
   await requireAdmin()
   noStore()
-  const urlQuery = await searchParams
+  const urlQuery = firstWords(await searchParams)
   const chosen = libraryChoices(urlQuery ?? {}), { search: safeSearch, letter: safeLetter } = chosen
 
   const pageParam = parseInt(urlQuery?.page ?? '1', 10)

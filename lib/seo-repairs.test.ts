@@ -26,6 +26,7 @@ import * as ReactModule from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import * as db from '@/lib/db'
 import { generateMetadata as calculatorsMetadata } from '@/app/calculators/layout'
+import { CALC_INTRO } from '@/lib/calculators'
 ;(globalThis as { React?: unknown }).React = ReactModule
 
 // QF-4a part 2: the sentence names no qualification (the calculators suit every one).
@@ -55,8 +56,10 @@ describe('/calculators metadata', () => {
 
   it('the page shows the same sentence, through the same brandText, and the H1 the title repeats', () => {
     const page = read('app/calculators/page.tsx')
-    expect(page).toContain(`{brandText(isEthioTax, '${INTRO}')}`)
-    expect(read('app/calculators/layout.tsx')).toContain(`description: brandText(isEthioTax, '${INTRO}'),`)
+    // CA1: one sentence in lib/calculators.ts for both, with the real number of calculators in it.
+    expect(CALC_INTRO).toBe(INTRO)
+    expect(page).toContain('{brandText(isEthioTax, CALC_INTRO)}')
+    expect(read('app/calculators/layout.tsx')).toContain('description: brandText(isEthioTax, CALC_INTRO),')
     expect(page).toContain('>Accounting Calculators</h1>')
   })
 })

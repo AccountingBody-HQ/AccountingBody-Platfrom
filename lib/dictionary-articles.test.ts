@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { getServerSupabase } from './supabase-server'
 import { getDictionaryArticlesByLetter, getDictionaryArticlesByCategory } from './dictionary-articles'
@@ -25,7 +27,7 @@ function use(result: Result) {
     from: (table: string) => {
       tables.push(table)
       const builder: Record<string, unknown> = {}
-      for (const m of ['select', 'eq', 'in', 'or', 'gte', 'lt', 'order', 'contains', 'limit']) {
+      for (const m of ['select', 'eq', 'in', 'or', 'not', 'ilike', 'order', 'contains', 'limit']) {
         builder[m] = (...args: unknown[]) => {
           calls.push([m, ...args])
           return builder
@@ -61,9 +63,6 @@ const ROWS = [
 ]
 
 const COLUMNS = 'id, title, slug, excerpt, category, category_title, published_at'
-const DIGITS =
-  'title.ilike.0%,title.ilike.1%,title.ilike.2%,title.ilike.3%,title.ilike.4%,' +
-  'title.ilike.5%,title.ilike.6%,title.ilike.7%,title.ilike.8%,title.ilike.9%'
 
 // The two readers share every rule except the filter, so the shared rules are
 // checked once for each.
@@ -170,7 +169,7 @@ describe.each(READERS)('%s: answers that are not failures', (_name, run) => {
 })
 
 describe('getDictionaryArticlesByLetter: the query it builds', () => {
-  it("'#' reads the titles that start with a digit: one or() of exactly the ten digit parts", async () => {
+  it("'#' reads every title that no letter page shows", async () => {
     const { tables, calls } = use({ data: ROWS, error: null, status: 200 })
     await getDictionaryArticlesByLetter('#')
     expect(tables).toStrictEqual(['articles'])
@@ -178,19 +177,18 @@ describe('getDictionaryArticlesByLetter: the query it builds', () => {
       ['select', COLUMNS],
       ['eq', 'status', 'published'],
       ['contains', 'show_on_sites', ['ab']],
-      ['or', DIGITS],
+      ['not', 'title', 'imatch', '^[a-z]'],
       ['order', 'title', { ascending: true }],
       ['limit', 5000],
     ])
-    expect(DIGITS.split(',')).toStrictEqual(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].map(d => `title.ilike.${d}%`))
   })
 
   it.each([
-    ['b', 'B', 'C'],
-    ['B', 'B', 'C'],
-    ['A', 'A', 'B'],
-    ['Z', 'Z', '['],
-  ])('%s reads from that capital letter up to, not including, the next character', async (letter, from, before) => {
+    ['b', 'B%'],
+    ['B', 'B%'],
+    ['A', 'A%'],
+    ['Z', 'Z%'],
+  ])('%s reads the titles that start with it, great or small, whatever order the database sorts in', async (letter, start) => {
     const { tables, calls } = use({ data: ROWS, error: null, status: 200 })
     await getDictionaryArticlesByLetter(letter)
     expect(tables).toStrictEqual(['articles'])
@@ -198,8 +196,7 @@ describe('getDictionaryArticlesByLetter: the query it builds', () => {
       ['select', COLUMNS],
       ['eq', 'status', 'published'],
       ['contains', 'show_on_sites', ['ab']],
-      ['gte', 'title', from],
-      ['lt', 'title', before],
+      ['ilike', 'title', start],
       ['order', 'title', { ascending: true }],
       ['limit', 5000],
     ])
@@ -209,7 +206,7 @@ describe('getDictionaryArticlesByLetter: the query it builds', () => {
     const { tables, calls } = use({ data: null, error: DB_PROBLEM, status: 500 })
     await thrownBy(() => getDictionaryArticlesByLetter('b'))
     expect(tables).toStrictEqual(['articles'])
-    expect(calls).toHaveLength(7)
+    expect(calls).toHaveLength(6)
   })
 })
 
@@ -233,5 +230,14 @@ describe('getDictionaryArticlesByCategory: the query it builds', () => {
     await thrownBy(() => getDictionaryArticlesByCategory('tax', true))
     expect(tables).toStrictEqual(['articles'])
     expect(calls).toHaveLength(6)
+  })
+})
+
+describe('the address of a letter', () => {
+  it("every link writes the letter so that a browser sends it: an open '#' would be cut off and open the front page", () => {
+    const page = readFileSync(join(process.cwd(), 'app/dictionary/page.tsx'), 'utf8')
+    const links = page.match(/\?letter=\$\{[^}]*\}/g) ?? []
+    expect(links).toHaveLength(3)
+    for (const l of links) expect(l).toMatch(/^\?letter=\$\{encodeURIComponent\(\w+\)\}$/)
   })
 })

@@ -8,6 +8,7 @@ import { KEY_ENDS, SETTING_GROUPS, WARN_DAYS, daysLeft } from '@/lib/site-settin
 import AdviserDoor from './AdviserDoor'
 import { readDoor } from '@/lib/adviser-door/state'
 import { version as nextVersion } from 'next/package.json'
+import { firstWords } from '@/lib/first-words'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -20,7 +21,7 @@ const SAID = { answers: 'Connected', silent: 'Not working', off: 'Not used' } as
 // its lines could never be ticked here, and several were done long ago.
 export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ ask?: string }> }) {
   await requireAdmin()
-  const asked = (await searchParams).ask === '1'
+  const asked = firstWords(await searchParams).ask === '1'
   // QF-4c (D525): the qualifications as the admin Subjects list holds them (hidden ones marked), then EthioTax's own two.
   // LE-1 (D566): say so when the built-in list stands in for the table.
   const { subjects, fromTable } = await readSubjectsWithSource()

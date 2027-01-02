@@ -18,6 +18,7 @@ import { getShownExamBodies } from '@/lib/study-subjects'
 import { QualificationNames } from '@/components/study/QualificationNames'
 import { homeQualifications, QualificationPills, QuestionBankRows, PathwayGroups } from '@/components/home/HomeQualifications'
 import { scholarshipsShown } from '@/lib/scholarships-public'
+import { firstWords } from '@/lib/first-words'
 
 // No static metadata existed here before — title/description/openGraph are
 // still inherited from the root layout. This restores only the canonical/
@@ -117,7 +118,7 @@ function EmailSignupSection({ isEthioTax = false }: { isEthioTax?: boolean }) {
 // ── PAGE ──────────────────────────────────────────────────────────────────────
 
 export default async function HomePage({ searchParams }: { searchParams: Promise<{ confirmed?: string }> }) {
-  const sp = await searchParams
+  const sp = firstWords(await searchParams)
   const confirmedStatus = sp.confirmed
   const headersList = await headers()
   const isEthioTax = headersList.get('x-et-platform') === 'ethiotax'

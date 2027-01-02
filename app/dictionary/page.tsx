@@ -20,6 +20,7 @@ import {
   getDictionaryArticlesByCategory,
   type DictionaryArticle,
 } from '@/lib/dictionary-articles'
+import { firstWords } from '@/lib/first-words'
 
 const LETTERS = [
   '#','A','B','C','D','E','F','G','H','I','J','K','L','M',
@@ -31,7 +32,7 @@ export async function generateMetadata({
 }: {
   searchParams: Promise<{ letter?: string; category?: string }>
 }): Promise<Metadata> {
-  const query    = await searchParams
+  const query    = firstWords(await searchParams)
   const letter   = query.letter?.toUpperCase() ?? ''
   const category = query.category ?? ''
   if (category) {
@@ -82,7 +83,7 @@ function LetterNav({ activeLetter }: { activeLetter: string }) {
         return (
           <Link
             key={letter}
-            href={`/dictionary?letter=${letter}`}
+            href={`/dictionary?letter=${encodeURIComponent(letter)}`}
             aria-current={isActive ? 'page' : undefined}
             className={[
               'w-9 h-9 flex items-center justify-center rounded-lg text-sm font-bold transition-all duration-150',
@@ -136,7 +137,7 @@ export default async function DictionaryPage({
 }: {
   searchParams: Promise<{ letter?: string; category?: string }>
 }) {
-  const query          = await searchParams
+  const query          = firstWords(await searchParams)
   const rawLetter      = query.letter?.toUpperCase() ?? ''
   const activeLetter   = LETTERS.includes(rawLetter) ? rawLetter : ''
   const activeCategory = query.category ?? ''
@@ -290,13 +291,13 @@ export default async function DictionaryPage({
                 {activeLetter && (
                   <div className="hidden sm:flex items-center gap-3 shrink-0">
                     {prevLetter && (
-                      <Link href={`/dictionary?letter=${prevLetter}`} className="flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-navy-950 transition-colors">
+                      <Link href={`/dictionary?letter=${encodeURIComponent(prevLetter)}`} className="flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-navy-950 transition-colors">
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M15 19l-7-7 7-7" /></svg>
                         {prevLetter}
                       </Link>
                     )}
                     {nextLetter && (
-                      <Link href={`/dictionary?letter=${nextLetter}`} className="flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-navy-950 transition-colors">
+                      <Link href={`/dictionary?letter=${encodeURIComponent(nextLetter)}`} className="flex items-center gap-1 text-xs font-semibold text-slate-500 hover:text-navy-950 transition-colors">
                         {nextLetter}
                         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeWidth="2" d="M9 5l7 7-7 7" /></svg>
                       </Link>

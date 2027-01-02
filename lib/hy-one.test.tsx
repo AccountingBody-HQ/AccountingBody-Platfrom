@@ -29,5 +29,18 @@ describe('the page behind an e-mail\'s link', () => {
   it('no first state of a public page is taken from the browser', () => {
     const files = (dir: string): string[] => readdirSync(join(process.cwd(), dir)).flatMap(n => { const p = `${dir}/${n}`; return statSync(join(process.cwd(), p)).isDirectory() ? files(p) : p.endsWith('.tsx') && !p.includes('.test.') ? [p] : [] })
     expect([...files('app'), ...files('components')].filter(f => !f.startsWith('components/content-studio/')).filter(f => /useState(?:<[^(]*>)?\(\(\) => \{?[^}]{0,160}\b(?:window|localStorage|sessionStorage|document|navigator)\b/.test(readFileSync(join(process.cwd(), f), 'utf8')))).toEqual([])
+    // CA1: nor by a function that stands elsewhere in the file (the course sidebar did).
+    expect([...files('app'), ...files('components')].filter(f => { const s = readFileSync(join(process.cwd(), f), 'utf8'); return [...s.matchAll(/useState(?:<[^(]*>)?\((\w+)\)/g)].some(m => new RegExp(`(?:const ${m[1]} = [^=]*=>|function ${m[1]}\\()[^]{0,400}?\\b(?:window|localStorage|sessionStorage|document|navigator)\\b`).test(s)) })).toEqual([])
+  })
+})
+describe('the course sidebar', () => {
+  it('opens the chapter of the lesson, says which are open, and never puts a button inside a button', async () => {
+    const { default: Sidebar } = await import('@/components/course/CourseSidebar'); const l = (n: string) => ({ _id: n, title: `Lesson ${n}`, slug: { current: n } })
+    const draw = (at: string) => renderToStaticMarkup(<Sidebar courseSlug="c" chapters={[{ _key: '1', chapterTitle: 'One', lessons: [l('a'), l('b')] }, { _key: '2', chapterTitle: 'Two', lessons: [l('d')] }]} totalLessons={3} currentLessonSlug={at} allLessons={['a', 'b', 'd']} />)
+    const first = draw('a'), second = draw('d')
+    expect([first.includes('Lesson b'), first.includes('Lesson d'), second.includes('Lesson b'), second.includes('Lesson d')]).toEqual([true, false, false, true])
+    expect([...first.matchAll(/aria-expanded="(\w+)"/g)].map(m => m[1])).toEqual(['true', 'false'])
+    for (const part of first.split('<button').slice(1)) expect(part).toContain('</button>')
+    const src = readFileSync(join(process.cwd(), 'components/course/CourseSidebar.tsx'), 'utf8'); expect(src.indexOf('<ResetChapterButton')).toBeGreaterThan(src.indexOf('</button>', src.indexOf('onClick={() => toggle(ci)}'))); expect(src.indexOf('getItem(storageKey)')).toBeGreaterThan(src.indexOf('const recall = () =>'))
   })
 })

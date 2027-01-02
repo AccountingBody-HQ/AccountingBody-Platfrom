@@ -223,7 +223,7 @@ describe('where it shows', () => {
   it('the course sidebar keeps open chapters for the tab only and removes the old lasting copy', () => {
     const src = read('components/course/CourseSidebar.tsx')
     expect(src).toContain('try { sessionStorage.setItem(storageKey, JSON.stringify(value)) } catch { /* storage blocked */ }')
-    expect(src).toContain("stored = typeof window !== 'undefined' ? sessionStorage.getItem(storageKey) : null")
+    expect(src).toContain("try { stored = sessionStorage.getItem(storageKey) } catch { /* storage blocked */ }")
     expect(src).toContain('try { localStorage.removeItem(storageKey) } catch { /* storage blocked */ }')
     expect(src.split('localStorage').length - 1).toBe(1)
   })

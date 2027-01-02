@@ -12,6 +12,7 @@ import ListNote from '@/components/roodber8/ListNote'
 import { requireAdmin } from '@/lib/admin-auth'
 import { NOT_A_LESSON_ITEM } from '@/lib/course-kinds'
 import { FileText, Layers, ExternalLink, FileJson, Search } from 'lucide-react'
+import { firstWords } from '@/lib/first-words'
 
 export const dynamic = 'force-dynamic'
 
@@ -110,7 +111,7 @@ export default async function ArticlesLibraryPage({
   searchParams?: Promise<{ search?: string; letter?: string; page?: string; pqFilter?: string; status?: string; site?: string; body?: string }>
 }) {
   await requireAdmin()
-  const urlQuery = await searchParams
+  const urlQuery = firstWords(await searchParams)
   const chosen = libraryChoices(urlQuery ?? {}), { search: safeSearch, letter: safeLetter } = chosen
   const pqFilterParam = urlQuery?.pqFilter ?? 'all'
   const pqFilter: 'all' | 'with_pq' | 'without_pq' =

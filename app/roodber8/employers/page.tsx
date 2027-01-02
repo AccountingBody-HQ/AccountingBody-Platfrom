@@ -12,6 +12,7 @@ import ReplyButton from '@/components/roodber8/ReplyButton'
 import { RECORD_STATUSES, countStatuses, londonDate } from '@/lib/admin-records'
 import { EmployerStatusButtons } from '@/components/roodber8/EmployerActions'
 import { Building2, Search } from 'lucide-react'
+import { firstWords } from '@/lib/first-words'
 
 export const dynamic = 'force-dynamic'
 
@@ -88,7 +89,7 @@ export default async function EmployersPage({
   searchParams: Promise<{ search?: string; status?: string; platform?: string }>
 }) {
   await requireAdmin()
-  const sp         = await searchParams
+  const sp         = firstWords(await searchParams)
   const safeSearch = (sp.search ?? '').replace(/[,()]/g, '')
   const status     = sp.status   ?? ''
   const platform   = sp.platform ?? ''

@@ -13,7 +13,7 @@ import { consentFields } from '@/lib/consent-rules'
 import { services, allServices, serviceForSite } from './_services-data'
 
 export default function ServicePageClient({ params, isEthioTax = false }: { params: { slug: string }, isEthioTax?: boolean }) {
-  const listed = services[params.slug]
+  const listed = Object.prototype.hasOwnProperty.call(services, params.slug) ? services[params.slug] : undefined
   if (!listed) notFound()
   const service = serviceForSite(listed, isEthioTax)
   const delivered = service.model === 'deliver'

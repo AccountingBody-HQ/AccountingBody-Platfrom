@@ -269,6 +269,7 @@ describe('space kept for the banner (app/globals.css)', () => {
   it('reserves space and lifts bottom-pinned bars only while the banner shows', () => {
     expect(css).toContain('html[data-consent-open] { scroll-padding-bottom: var(--consent-height, 0px); }')
     expect(css).toContain('html[data-consent-open] body { padding-bottom: var(--consent-height, 0px); }')
+    expect(css).toMatch(/html\[data-consent-open\] #et-wa-btn \{\s*bottom: calc\(150px \+ var\(--consent-height, 0px\)\);/) // CA1
     expect(css).toMatch(/html\[data-consent-open\] \.fixed\.bottom-0:not\(#cookie-banner\),\s*html\[data-consent-open\] \.fixed\.bottom-\\\[80px\\\] \{ translate: 0 calc\(-1 \* var\(--consent-height, 0px\)\); \}/)
   })
 })

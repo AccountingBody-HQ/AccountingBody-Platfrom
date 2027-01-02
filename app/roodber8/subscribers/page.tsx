@@ -9,6 +9,7 @@ import AutoRefresh from '@/components/roodber8/AutoRefresh'
 import { StatusBadge, DeleteButton } from '@/components/roodber8/AdminActions'
 import { countStatuses, londonDate } from '@/lib/admin-records'
 import { Users } from 'lucide-react'
+import { firstWords } from '@/lib/first-words'
 
 export const dynamic = 'force-dynamic'
 
@@ -43,7 +44,7 @@ export default async function SubscribersPage({
   searchParams: Promise<{ status?: string; source?: string; platform?: string; search?: string }>
 }) {
   await requireAdmin()
-  const sp     = await searchParams
+  const sp     = firstWords(await searchParams)
   const status = sp.status ?? ''
   const source = sp.source ?? ''
   const platform = sp.platform ?? 'ab'

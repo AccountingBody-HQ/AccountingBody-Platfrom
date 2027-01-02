@@ -9,6 +9,7 @@ import { unstable_noStore as noStore } from 'next/cache'
 import { londonDate } from '@/lib/admin-records'
 import { ISSUE_COLUMNS, countConfirmed, countOnStatement, countPressed, countUnproven, dayLoad, isIssueId, type IssueRow } from '@/lib/newsletter-send'
 import { SITE_NAMES, stateWords } from '@/lib/newsletter-words'
+import { firstWords } from '@/lib/first-words'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,7 +17,7 @@ export default async function NewsletterPage({ searchParams }: { searchParams: P
   await requireAdmin()
   noStore()
   const supabase = getServerSupabase('admin')
-  const { draft, send, write } = await searchParams
+  const { draft, send, write } = firstWords(await searchParams)
   const [list, ab, et, abLeft, etLeft, sentToday, abBy, etBy, abSaid, etSaid] = await Promise.all([
     readAdminList<IssueRow>(() => supabase.from('newsletter_sends').select(ISSUE_COLUMNS, { count: 'exact' }).order('created_at', { ascending: false }), 200),
     countConfirmed(supabase, 'ab'), countConfirmed(supabase, 'et'), countUnproven(supabase, 'ab'), countUnproven(supabase, 'et'), dayLoad(supabase, new Date()), countPressed(supabase, 'ab'), countPressed(supabase, 'et'), countOnStatement(supabase, 'ab'), countOnStatement(supabase, 'et'),

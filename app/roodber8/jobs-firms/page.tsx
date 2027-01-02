@@ -13,6 +13,7 @@ import { VERIFICATION_WORDS, londonDay, verificationState } from '@/lib/network-
 import { EARLIER_KIND, countryChoices, kindChoices, notConfirmedCount, waitingLine } from '@/lib/network-admin'
 import { LEFT_STATUS_LABEL } from '@/lib/network-application'
 import { UNTOLD, UNTOLD_LABEL, untoldIn } from '@/lib/decision-told'
+import { firstWords } from '@/lib/first-words'
 
 export const dynamic = 'force-dynamic'
 
@@ -104,7 +105,7 @@ export default async function JobsFirmsPage({
   searchParams: Promise<{ search?: string; status?: string; platform?: string; kind?: string; country?: string }>
 }) {
   await requireAdmin()
-  const sp         = await searchParams
+  const sp         = firstWords(await searchParams)
   const safeSearch = (sp.search ?? '').replace(/[,()]/g, '')
   const status     = sp.status ?? ''
   const platform   = sp.platform ?? ''

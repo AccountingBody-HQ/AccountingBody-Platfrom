@@ -42,27 +42,25 @@ export default function CourseSidebar({
   const remember = (value: Record<number, boolean>) => {
     try { sessionStorage.setItem(storageKey, JSON.stringify(value)) } catch { /* storage blocked */ }
   }
+  // The chapter of this lesson is open, the others are closed.
+  const here = chapters.findIndex(ch => ch.lessons?.some(l => l.slug?.current === currentLessonSlug))
+  const [openChapters, setOpenChapters] = useState<Record<number, boolean>>(() => Object.fromEntries(chapters.map((_, i) => [i, i === here])))
+  // CA1: what this tab remembers is read AFTER the first drawing. Read during it, the browser's list differed from the one
+  // the server had sent, and React threw the whole lesson page away and drew it again (error 418), on every lesson once a
+  // chapter had been opened or closed. The chapter a learner is in is always shown open when he arrives.
   useEffect(() => {
-    try { localStorage.removeItem(storageKey) } catch { /* storage blocked */ }
-  }, [storageKey])
-  const getInitialOpen = () => {
-    let stored: string | null = null
-    try {
-      stored = typeof window !== 'undefined' ? sessionStorage.getItem(storageKey) : null
-    } catch { /* storage blocked */ }
-    if (stored) {
-      try { return JSON.parse(stored) } catch { /* ignore */ }
+    const recall = () => {
+      try { localStorage.removeItem(storageKey) } catch { /* storage blocked */ }
+      let stored: string | null = null
+      try { stored = sessionStorage.getItem(storageKey) } catch { /* storage blocked */ }
+      if (!stored) return
+      try {
+        const kept: unknown = JSON.parse(stored)
+        if (kept && typeof kept === 'object') setOpenChapters(now => Object.fromEntries(Object.keys(now).map(k => [k, Number(k) === here || (kept as Record<string, unknown>)[k] === true])))
+      } catch { /* ignore */ }
     }
-    // Default: only open the chapter containing the current lesson
-    return Object.fromEntries(
-      chapters.map((ch, i) => [
-        i,
-        ch.lessons?.some(l => l.slug?.current === currentLessonSlug) ?? false
-      ])
-    )
-  }
-
-  const [openChapters, setOpenChapters] = useState<Record<number, boolean>>(getInitialOpen)
+    recall()
+  }, [storageKey, here])
 
   const toggle = (i: number) =>
     setOpenChapters(prev => {
@@ -127,11 +125,13 @@ export default function CourseSidebar({
 
           return (
             <div key={chapter._key}>
-              {/* Chapter header */}
+              {/* Chapter header: the chapter's button, and beside it, never inside it, the button that resets the chapter */}
+              <div className="flex items-start gap-1 pr-4 mt-1" style={{ background: 'rgba(255,255,255,0.03)', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
               <button
+                type="button"
                 onClick={() => toggle(ci)}
-                className="w-full flex items-start gap-2 px-4 py-3 mt-1 text-left transition-opacity hover:opacity-80"
-                style={{ background: 'rgba(255,255,255,0.03)', borderTop: '1px solid rgba(255,255,255,0.05)' }}
+                aria-expanded={isOpen}
+                className="flex-1 min-w-0 flex items-start gap-2 pl-4 py-3 text-left transition-opacity hover:opacity-80"
               >
                 <div
                   className="w-5 h-5 rounded flex items-center justify-center text-[0.55rem] font-black shrink-0 mt-0.5"
@@ -145,23 +145,18 @@ export default function CourseSidebar({
                 >
                   {chapter.chapterTitle}
                 </p>
-                <div className="flex items-center gap-1 shrink-0 ml-1 mt-0.5">
-                  <div onClick={e => e.stopPropagation()}>
-                    <ResetChapterButton
-                      courseSlug={courseSlug}
-                      allLessonSlugs={allLessons}
-                      chapterLessonSlugs={chapterLessonSlugs}
-                    />
-                  </div>
                   <svg
-                    className="w-3 h-3 transition-transform duration-200 shrink-0"
+                    className="w-3 h-3 transition-transform duration-200 shrink-0 ml-1 mt-1"
                     style={{ color: 'rgba(212,160,23,0.5)', transform: isOpen ? 'rotate(0deg)' : 'rotate(-90deg)' }}
                     fill="none" stroke="currentColor" viewBox="0 0 24 24"
                   >
                     <path strokeLinecap="round" strokeWidth="2.5" d="M19 9l-7 7-7-7" />
                   </svg>
-                </div>
               </button>
+              <div className="shrink-0 pt-2.5">
+                <ResetChapterButton courseSlug={courseSlug} allLessonSlugs={allLessons} chapterLessonSlugs={chapterLessonSlugs} />
+              </div>
+              </div>
 
               {/* Lessons */}
               {isOpen && (

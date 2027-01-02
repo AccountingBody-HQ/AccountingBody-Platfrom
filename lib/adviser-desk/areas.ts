@@ -42,8 +42,15 @@ export const NEVER_COLUMNS = /^(?:author_name|signer|published_signoff|auth_type
 export const AREA_PAGE = 50
 const db = () => getServerSupabase('admin')
 const failed = (what: string, error: unknown) => Object.assign(new Error(`adviser desk: ${what}`), { code: errorCode(error) })
+const KEY_GONE = '$1$2[removed]', VALUE = String.raw`(["']?\s*[=:]\s*["']?)(?:(?:bearer|basic|token|digest|apikey)\s+)?[^\s&"',}]+`
+const KEY_IN_WORDS = new RegExp(String.raw`(?<![\p{L}\p{N}])((?:[\p{L}\p{N}]+[_-])*(?:app|api|access|client|user|account|session|secret|private|publisher|auth)?(?:id|key|token|secret|password|passwd|signature))` + VALUE, 'giu')
+const KEY_IN_ONE = new RegExp(String.raw`(?<![\p{L}\p{N}])([\p{L}\p{N}_-]*[a-z0-9](?:I[dD]|K[eE][yY]|T[oO][kK][eE][nN]|S[eE][cC][rR][eE][tT]))` + VALUE, 'gu')
 /** A source's own error can quote the address it was asked at, with a key in it: of an address only the host stays. */
-export const withoutAddresses = (text: string): string => text.replace(/\b(https?:\/\/)(?:[^\s\/@]*@)?([^\s\/?#]+)[^\s"'<>)]*/gi, '$1$2').replace(/((?:app|api|access|client)?[_-]?(?:id|key|token|secret)|password|authorization)(["']?\s*[=:]\s*["']?)(?:(?:bearer|basic|token|digest)\s+)?[^\s&"',}]+/gi, '$1$2[removed]')
+export const withoutAddresses = (text: string): string => text.replace(/\b(https?:\/\/)(?:[^\s\/@]*@)?([^\s\/?#]+)[^\s"'<>)]*/gi, '$1$2')
+  // CA1: "Authorization: ApiKey abc": whatever the scheme is called, the word behind it goes too.
+  .replace(/\b(authorization)(["']?\s*[=:]\s*["']?)[^\s&"',}]+(?:[ \t]+[^\s&"',}]+)?/gi, '$1$2[removed]')
+  // A name that IS a key's ("x-api-key", "client_secret", "appId"), not a word that only ends like one ("invalid", "paid").
+  .replace(KEY_IN_WORDS, KEY_GONE).replace(KEY_IN_ONE, KEY_GONE)
 const tidy = (r: Row): Row => (typeof r.error_message === 'string' ? { ...r, error_message: withoutAddresses(r.error_message) } : r)
 
 /** Fifty of an area, the newest first; `find`: words of the title ('' for all). */

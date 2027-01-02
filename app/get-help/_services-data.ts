@@ -175,7 +175,7 @@ export const AB_SERVICE_DESCRIPTION_TAIL = 'Our own service, under a signed agre
 export const AB_INTRODUCTION_DESCRIPTION_TAIL = 'Free, through Accounting Body. Your agreement is with the professional.'
 
 export function abServiceMetadata(slug: string, url: string): Metadata | null {
-  const service = services[slug]
+  const service = Object.hasOwn(services, slug) ? services[slug] : undefined
   if (!service) return null
   const delivered = service.model === 'deliver'
   const title = delivered ? `${service.name} Services | Accounting Body` : `${service.name} — Find a Professional | Accounting Body`

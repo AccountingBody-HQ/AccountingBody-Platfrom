@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
 
 // The button of that page.
 export async function POST(req: NextRequest) {
-  const resend = mailDoor("waited")
+  const resend = mailDoor("team")
   const supabase = getServerSupabase("publicWrite")
   const { token } = await pressedFields(req, ["token"])
   const found = await find(token)

@@ -32,12 +32,11 @@ async function fetchDictionaryArticlesByLetter(letter: string): Promise<Dictiona
     .contains('show_on_sites', ['ab'])
 
   if (letter === '#') {
-    const digitFilter = Array.from({ length: 10 }, (_, i) => `title.ilike.${i}%`).join(',')
-    query = query.or(digitFilter)
+    // Everything no letter page shows: a figure, a quotation mark, a letter of another alphabet.
+    query = query.not('title', 'imatch', '^[a-z]')
   } else {
-    const u = letter.toUpperCase()
-    const next = String.fromCharCode(u.charCodeAt(0) + 1)
-    query = query.gte('title', u).lt('title', next)
+    // By the letter itself, not "from Z up to [": where a database sorts signs before letters, that gives Z nothing at all.
+    query = query.ilike('title', `${letter.toUpperCase()}%`)
   }
 
   const { data, error, status } = await query.order('title', { ascending: true }).limit(5000)

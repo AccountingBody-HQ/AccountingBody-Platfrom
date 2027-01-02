@@ -161,7 +161,7 @@ describe('G2 class-(b) sites render the proxy string on the EthioTax view only',
 // The files ET-10 changed for wording: no AB literal of the census is left
 // outside the wording source or an Accounting Body branch.
 const SITES: Array<[string, string]> = [
-  ['app/calculators/page.tsx', CALC_HERO],
+  // CA1: the hero's sentence stands in lib/calculators.ts (CALC_INTRO) and is drawn through brandText: the test of the page above holds it.
   ['app/calculators/page.tsx', CALC_NOTE],
   ['app/cookie-policy/page.tsx', COOKIE_INTRO],
   ['app/cookie-policy/page.tsx', "How Accounting Body uses cookies and how to manage your preferences. Last updated December 2026."],

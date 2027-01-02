@@ -17,6 +17,7 @@ import { londonDay } from '@/lib/network-verification'
 import { consentAdminLine } from '@/lib/consent-rules'
 import { INTRO_WORDS, consentLineOf, hasFormConsent, memberName, memberStop, type IntroMember, type IntroRequest, type IntroductionRow } from '@/lib/introductions'
 import { IntroductionItem, RequestIntroductions, type IntroChoice } from '@/components/roodber8/Introductions'
+import { firstWords } from '@/lib/first-words'
 
 export const dynamic = 'force-dynamic'
 
@@ -90,7 +91,7 @@ export default async function SubmissionsPage({
   searchParams: Promise<{ search?: string; service?: string; status?: string; platform?: string }>
 }) {
   await requireAdmin()
-  const sp          = await searchParams
+  const sp          = firstWords(await searchParams)
   const safeSearch  = (sp.search ?? '').replace(/[,()]/g, '')
   const serviceType = sp.service ?? ''
   const status      = sp.status ?? ''
