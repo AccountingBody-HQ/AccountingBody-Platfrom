@@ -581,6 +581,7 @@ const REPORTING: Record<string, string[]> = {
     "reportServerError('admin newsletter returns not answered', error, { area: 'admin' })",
     "reportServerError('admin newsletter returns refused', answer.error, { area: 'admin' })",
     "reportServerError('admin newsletter returns row not read', error, { area: 'admin' })",
+    "reportServerError('admin newsletter returns yes not read', unread, { area: 'admin' })",
     "reportServerError('admin newsletter returns row not written', unwritten, { area: 'admin' })",
   ],
   'lib/newsletter-send.ts:keep': ["reportServerError('admin newsletter progress not recorded', error, { area: 'admin' })"],

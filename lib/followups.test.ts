@@ -295,7 +295,7 @@ const SCHEDULED: {
       body: {
         pruned: 0,
         retention: { mode: 'count', rules: Object.fromEntries(['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9', 'R10', 'R11'].map((r) => [r, { due: 0, deleted: 0 }])) },
-        returns: { kind: 'read', bounced: 0, complained: 0 },
+        returns: { kind: 'read', looked: 0, whole: true, bounced: 0, complained: 0 },
       },
     },
   },

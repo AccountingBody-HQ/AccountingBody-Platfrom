@@ -82,11 +82,11 @@ export async function GET(req: NextRequest) {
     }
 
     // Step 3: within what is left of the route's 60 s (the last page is asked for by second 40).
-    let returns: { kind: string; bounced?: number; complained?: number } = { kind: 'failed' }
+    let returns: { kind: string; looked?: number; whole?: boolean; bounced?: number; complained?: number } = { kind: 'failed' }
     try {
       const mail = mailDoor('newsletter')
       const r = await readReturns({ supabase, list: ((page: { limit: number; after?: string }) => mail.emails.list(page)) as MailList, since: new Date(startedAt - RETURNS_DAYS * 24 * 60 * 60 * 1000), deadline: startedAt + 40_000 })
-      returns = r.kind === 'read' ? { kind: 'read', ...r.off } : { kind: r.kind }
+      returns = r.kind === 'read' ? { kind: 'read', looked: r.read, whole: r.whole, ...r.off } : { kind: r.kind }
     } catch (err: unknown) {
       console.error('cron/prune-pending-subscribers: returns not read', errorCode(err))
       reportServerError('newsletter returns failed', err, { area: 'cron' })
