@@ -535,7 +535,7 @@ describe('subscription confirmation link', () => {
     db.tables.email_subscribers = [pendingRow()]
     const result = await read(await link())
     expect(result.location).toBe(SITE + '/?confirmed=true')
-    expect(mail.sent.map((m) => m.to)).toEqual(['info@accountingbody.com'])
+    expect(mail.sent.map((m) => m.to).sort()).toEqual(['ada@example.com', 'info@accountingbody.com'])
     expect(logs).toEqual([])
   })
 
@@ -545,7 +545,7 @@ describe('subscription confirmation link', () => {
     const result = await read(await link())
     expect(result).toEqual({ status: 303, location: SITE + '/?confirmed=true', body: '' })
     expect(db.tables.email_subscribers[0].status).toBe('subscribed')
-    expect(logs).toEqual(['email: send failed (subscription team notification) application_error'])
+    expect(logs.sort()).toEqual(['email: send failed (newsletter welcome) application_error', 'email: send failed (subscription team notification) application_error'])
   })
 })
 

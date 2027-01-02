@@ -109,12 +109,34 @@ export function isPersonalAddress(search: string): boolean {
   return asked.has('token') || asked.has('edit')
 }
 
+/** WL1: whether an address a script could be told of (the page before this one) is a personal one. */
+function personalUrl(address: string): boolean {
+  try { return isPersonalAddress(new URL(address).search) } catch { return false }
+}
+
 /** Apply a choice to this page: only 'accepted' loads anything. */
 export function applyConsent(choice: ConsentChoice | null, ids: ConsentIds) {
   if (choice !== 'accepted' || typeof window === 'undefined' || isPersonalAddress(window.location.search)) return
+  // The statistics ask the browser for the page a visitor came from. When that was a personal page, they get no answer.
+  if (personalUrl(document.referrer)) Object.defineProperty(document, 'referrer', { configurable: true, get: () => '' })
   document.documentElement.setAttribute('data-consent-applied', 'accepted')
   loadGTM(ids.gtmId || '')
   loadAdSense(ids.adsenseId || '')
+}
+
+/**
+ * WL1: a step back or forward inside the site can reach a personal page while Google's code stands in the browser since the
+ * page after it. The code would be told of the new address at that moment. This listener is there first: it holds the word back
+ * and has the browser fetch the personal page anew, without that code. Called once, before anything is loaded.
+ */
+export function guardPersonalSteps(reload: () => void = () => window.location.reload()): () => void {
+  const onStep = (e: Event) => {
+    if (!thirdPartyLoaded() || !isPersonalAddress(window.location.search)) return
+    e.stopImmediatePropagation()
+    reload()
+  }
+  window.addEventListener('popstate', onStep, true)
+  return () => window.removeEventListener('popstate', onStep, true)
 }
 
 /** True when Google code was loaded into this page (it cannot be unloaded without a reload). */

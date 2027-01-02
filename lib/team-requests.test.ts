@@ -3,7 +3,7 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { NextRequest } from 'next/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { PROVIDER_SOURCES, providerProblem } from './provider-rules'
+import { PROVIDER_SOURCES, providerProblem, sourceNameOf } from './provider-rules'
 
 vi.mock('@/lib/admin-auth', () => ({ isAuthenticated: async () => true, signedOutResponse: () => new Response(null, { status: 401 }) }))
 vi.mock('@/lib/report-error', () => ({ reportServerError: () => {} }))
@@ -30,5 +30,13 @@ describe('the name of a job source', () => {
     for (const name of ['employer', 'Reed', 'my source']) expect(providerProblem({ source_name: name })).toContain('must be one of: careerjet')
     const rule = /jobs_source_check[\s\S]{0,40}?CHECK[^;]*;/.exec(readFileSync(`migrations/${readdirSync('migrations').find(f => f.startsWith('0001'))}`, 'utf8'))?.[0] ?? ''
     expect([...rule.matchAll(/'([a-z-]+)'/g)].map(m => m[1]).sort()).toEqual(['employer', ...PROVIDER_SOURCES].sort())
+  })
+})
+
+describe('WL1: the name a source brings its jobs in under', () => {
+  it('is its own, or the adapter\'s, and is always one that the import takes', async () => {
+    const names = (await import('./adapters/index')), keys = [...readFileSync('lib/adapters/index.ts', 'utf8').matchAll(/^\s*'([a-z-]+)':\s+\w+Adapter,/gm)].map(m => m[1])
+    expect(names).toBeTruthy(); expect(keys).toContain('rss'); expect(sourceNameOf({ source_name: 'reed', adapter_key: 'generic-rest' })).toBe('reed')
+    for (const adapter_key of keys) for (const source_name of [null, '', undefined]) expect([adapter_key, PROVIDER_SOURCES.includes(sourceNameOf({ source_name, adapter_key }) as never)]).toEqual([adapter_key, true])
   })
 })

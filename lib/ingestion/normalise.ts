@@ -1,3 +1,4 @@
+import { sourceNameOf } from '@/lib/provider-rules'
 import type { RawJob } from '../adapters/types'
 import type { JobProvider } from '../providers'
 import { COUNTRY_CODES, COUNTRY_KEYS } from './countries'
@@ -753,7 +754,7 @@ export function normalise(rawJob: RawJob, provider: JobProvider): NormalisedJob 
   }
 
   // ── Source attribution ────────────────────────────────────────────────────
-  const source = provider.source_name ?? provider.adapter_key
+  const source = sourceNameOf(provider)
 
   // ── Slug + excerpt ────────────────────────────────────────────────────────
   const slug = generateSlug(title, companyName)

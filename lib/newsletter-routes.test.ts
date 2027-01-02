@@ -254,7 +254,7 @@ describe('confirmation link', () => {
       unsubscribed_at: null,
       confirmation_token: null,
     })
-    expect(mail.sent.map((m) => m.to)).toEqual(['info@accountingbody.com'])
+    expect(mail.sent.map((m) => m.to).sort()).toEqual(['ada@example.com', 'info@accountingbody.com'])
     expect(subscriberWrites().map((r) => r.method)).toEqual(['PATCH'])
     expect(logs).toEqual([])
   })
@@ -279,7 +279,7 @@ describe('confirmation link', () => {
     const token = pending()
     const both = await Promise.all([confirm(token), confirm(token)])
     expect(both.map((r) => r.headers.get('location')).sort()).toEqual([SITE + '/?confirmed=already', SITE + '/?confirmed=true'])
-    expect(mail.sent).toHaveLength(1)
+    expect(mail.sent.map((m) => m.to).sort()).toEqual(['ada@example.com', 'info@accountingbody.com'])
     expect(subscribers()[0]).toMatchObject({ status: 'subscribed', confirmation_token: null })
     expect(logs).toEqual([])
   })
@@ -436,7 +436,7 @@ describe('confirmation link', () => {
     const result = await confirm(token)
     expect(result.headers.get('location')).toBe(SITE + '/?confirmed=true')
     expect(subscribers()[0]).toMatchObject({ status: 'subscribed', source: 'jobs_page' })
-    expect(mail.sent.map((m) => [m.to, m.subject])).toEqual([['info@accountingbody.com', 'New subscriber - ada@example.com']])
+    expect(mail.sent.map((m) => [m.to, m.subject]).sort()).toEqual([['ada@example.com', 'Welcome to Accounting Body: you are on the list'], ['info@accountingbody.com', 'New subscriber - ada@example.com']])
   })
 
   it('a random token sent 7 days and 1 minute ago is invalid and changes nothing', async () => {

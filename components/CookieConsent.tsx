@@ -11,6 +11,7 @@ import Link from '@/components/QuietLink'
 import {
   CONSENT_KEY,
   applyConsent,
+  guardPersonalSteps,
   clearGoogleCookies,
   consentReady,
   focusScrollDelta,
@@ -54,6 +55,7 @@ export default function CookieConsent({ gtmId, adsenseId, isEthioTax }: Props) {
     const onStorage = (e: StorageEvent) => { if (e.key === CONSENT_KEY) elsewhere() }
     const onShow = (e: PageTransitionEvent) => { if (e.persisted) elsewhere() }
     window.addEventListener('storage', onStorage)
+    const unguard = guardPersonalSteps()
     window.addEventListener('pageshow', onShow)
     const leave = subscribeConsent((e) => {
       if (e !== 'open') return
@@ -61,7 +63,7 @@ export default function CookieConsent({ gtmId, adsenseId, isEthioTax }: Props) {
       setCurrent(readConsent())
       setMode('settings')
     })
-    return () => { leave(); window.removeEventListener('storage', onStorage); window.removeEventListener('pageshow', onShow) }
+    return () => { leave(); unguard(); window.removeEventListener('storage', onStorage); window.removeEventListener('pageshow', onShow) }
   }, [gtmId, adsenseId])
 
   // While the banner shows, keep its height free at the bottom of the page (app/globals.css).

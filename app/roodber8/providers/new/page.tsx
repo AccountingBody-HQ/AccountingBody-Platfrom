@@ -256,7 +256,7 @@ export default function AddProviderPage() {
                   onChange={e => setFormData({ ...formData, source_name: e.target.value })}
                   style={inputStyle}
                 />
-                <p style={helperStyle}>One of: {PROVIDER_SOURCES.join(', ')}. Left empty, the adapter’s own name is taken.</p>
+                <p style={helperStyle}>One of: {PROVIDER_SOURCES.join(', ')}. Left empty, the adapter’s own name is taken (for a feed, rss: generic).</p>
               </div>
 
               <div>
