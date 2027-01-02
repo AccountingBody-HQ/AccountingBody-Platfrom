@@ -5,7 +5,7 @@ export const fetchCache = "force-no-store"
 
 import { postedBody } from "@/lib/form-body"
 import { NextRequest, NextResponse } from "next/server"
-import { Resend } from "resend"
+import { mailDoor } from "@/lib/mail-door"
 import { getServerSupabase } from "@/lib/supabase-server"
 import { errorCode, personCheckRefusal } from "@/lib/newsletter-signup"
 import { requestUnsubscribeLink, unsubscribeByToken } from "@/lib/newsletter-unsubscribe"
@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
     if (typeof email === "string" && email.includes("@") && email.length <= 320) {
       await requestUnsubscribeLink({
         supabase: getServerSupabase("publicWrite"),
-        resend: new Resend(process.env.RESEND_API_KEY),
+        resend: mailDoor("waited"),
         email,
         platform: isET ? "et" : "ab",
         ip,

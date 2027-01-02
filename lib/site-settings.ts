@@ -15,7 +15,9 @@ export const SETTING_GROUPS: readonly { title: string; settings: readonly Settin
     { name: 'ADMIN_TOTP_SECRET', needed: true, what: 'The six figures from the phone.' }, { name: 'ADMIN_PATH', needed: false, what: 'Another address for this area.' },
   ] },
   { title: 'Services', settings: [
-    { name: 'RESEND_API_KEY', needed: true, what: 'Sends every e-mail.' }, { name: 'ADMIN_EMAIL', needed: false, what: 'Where notices to the team go; without it to info@accountingbody.com.' },
+    { name: 'RESEND_API_KEY', needed: true, what: 'Sends every e-mail.' },
+    { name: 'MAIL_FROM_NEWSLETTER', needed: false, what: 'A sender’s address of its own for the newsletter; without it the newsletter leaves from the address of all our e-mails.' }, { name: 'MAIL_FROM_MARKETING', needed: false, what: 'The same for campaigns; nothing sends one yet.' },
+    { name: 'ADMIN_EMAIL', needed: false, what: 'Where notices to the team go; without it to info@accountingbody.com.' },
     { name: 'TURNSTILE_SECRET_KEY_AB', needed: true, what: 'Keeps robots out of the forms of Accounting Body.' }, { name: 'NEXT_PUBLIC_TURNSTILE_SITE_KEY_AB', needed: true, what: 'The part of it that stands on the page.' },
     { name: 'TURNSTILE_SECRET_KEY', needed: true, what: 'Keeps robots out of the forms of EthioTax.' }, { name: 'NEXT_PUBLIC_TURNSTILE_SITE_KEY', needed: true, what: 'The part of it that stands on the page.' },
     { name: 'ANTHROPIC_API_KEY', needed: false, what: 'The paid way in the Content Studio. The copy-and-paste way works without it.' },

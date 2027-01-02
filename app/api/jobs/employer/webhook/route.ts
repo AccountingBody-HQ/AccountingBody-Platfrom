@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { markJobPaid } from '@/lib/jobs'
 import { sendJobConfirmationEmail, sendAdminJobNotificationEmail } from '@/lib/jobEmails'
-import { Resend } from 'resend'
+import { mailDoor } from '@/lib/mail-door'
 import { reportServerError } from '@/lib/report-error'
 import { brandName, isEthioTaxJobPlatform } from '@/lib/brand'
 import { errorCode } from '@/lib/recycle-bin'
@@ -16,8 +16,8 @@ function getSupabase() {
   return getServerSupabase('publicWrite')
 }
 
-function getResend(): Resend {
-  return new Resend(process.env.RESEND_API_KEY)
+function getResend() {
+  return mailDoor('waited')
 }
 
 function isRecord(v: unknown): v is Record<string, unknown> {

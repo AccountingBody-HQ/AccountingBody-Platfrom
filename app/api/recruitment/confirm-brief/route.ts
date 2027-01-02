@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServerSupabase } from "@/lib/supabase-server"
-import { Resend } from "resend"
+import { mailDoor } from "@/lib/mail-door"
 import { generateReferenceNumber, generateProfileToken } from "@/lib/profileUtils"
 import { checkRead } from "@/lib/db-check"
 import { checkEmailSend } from "@/lib/email-check"
@@ -70,7 +70,7 @@ async function becameOf(id: string): Promise<"confirmed" | "cancelled" | "error"
 export async function POST(req: NextRequest) {
   try {
     const supabase = getServerSupabase("publicWrite")
-    const resend = new Resend(process.env.RESEND_API_KEY)
+    const resend = mailDoor("waited")
 
     const pressed = await pressedFields(req, ["token", "action"])
     const token = pressed.token

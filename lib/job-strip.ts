@@ -61,14 +61,19 @@ const ANY_NUMBER = /(?<![\p{L}\p{N}])(?:\+|\(\s?\+?)?\d(?:[\s().\/\u00a0\u2010-\
 const SHORT_NUMBER = /\b((?:tel(?:ephone)?|phone|mobile|cell|call|ring|whats\s?app|text|sms|fax)(?: us)?(?: on| at| no| number)?\s?[.:]{0,2}\s*)[+(]?\d[\d\s().\/-]{3,}\d/giu
 /** Two sums or two years with a dash between them, or a day in figures: no number to ring. */
 const NO_CALL = /^(?:\d{4,6}\s?[-\u2010-\u2015]\s?\d{4,6}|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{4}|\d{4}-\d{2}-\d{2})$/u
-const PROFILE = /(?<![\p{L}\p{N}.-])(?:https?:\/\/)?(?:www\.)?(?:[a-z]{2,3}\.)?(?:linkedin\.com\/in|facebook\.com|instagram\.com|x\.com|twitter\.com|t\.me|wa\.me|telegram\.me)\/[^\s<>()]+/giu
+const PROFILE = /(?<![\p{L}\p{N}.-])(?:https?:\/\/)?(?:www\.)?(?:[a-z]{1,3}\.)?(?:linkedin\.com\/in|facebook\.com|instagram\.com|x\.com|twitter\.com|t\.me|wa\.me|telegram\.me)\/[^\s<>()]+/giu
 const WORD = "\\p{Lu}[\\p{L}'\\u2019-]+", CALLED = `${WORD}(?:[ \\t]+(?:\\p{Lu}\\.[ \\t]+)?${WORD}){0,3}`
 const TITLED = new RegExp(`(?<![\\p{L}\\p{N}])(?:Mr|Mrs|Ms|Miss|Mx|Dr|Prof(?:essor)?|Ato|W/ro|W/rt|W/o|W/t|Weyzero|Weizero|Woizero|Weyzerit|Woizerit)\\.?[ \\t]+${CALLED}`, 'gu')
 const BESIDE = new RegExp(`(?<![\\p{L}\\p{N}])((?:[Cc]ontact|[Ee]-?mail|[Cc]all|[Rr]ing|[Aa]sk for|[Ss]peak (?:to|with)|[Tt]alk to|[Ww]rite to|[Rr]eport(?:s|ing)?(?: directly)? to|[Aa]ttention(?: of)?|FAO|[Aa]ttn|[Nn]ame|[Pp]erson|[Mm]anager|[Dd]irector|[Pp]artner|[Rr]ecruiter|[Rr]egards|[Ss]incerely)[ \\t]*[:,.-]?\\s+)(${CALLED})`, 'gu')
 /** Every word of a name field that may be a person's own: also when name and role are written in one breath ("Jane Smith HR Manager", DS2). */
-export const ownWords = (field: string): string[] => [...new Set(field.replace(TITLE, '').split(/[^\p{L}'\u2019-]+/u).filter(w => w.length >= 3 && /^\p{Lu}/u.test(w) && !NO_PERSON.test(w) && !/^(?:the|and|for|human|general|regional|global|group|lead)$/i.test(w)))]
-/** The people's words at the start of capital words that end in a role: "Jane Smith Finance Manager" holds "Jane Smith" (DS2). */
-const beforeRole = (words: string): string => { const all = words.split(/(\s+)/), role = all.findIndex(w => NO_PERSON.test(w)); return role < 0 ? words : all.slice(0, role).join('').trimEnd() }
+export const ownWords = (field: string): string[] => [...new Set(field.replace(TITLE, '').split(/[^\p{L}'\u2019-]+/u).filter(w => w.length >= (/^[\p{Script=Latin}'\u2019-]+$/u.test(w) ? 3 : 2) && !NO_PERSON.test(w) && !/^(?:the|and|for|human|general|regional|global|group|lead)$/i.test(w)))]
+/** Capital words without the people among them: two or more in a row that are no role are a name, before a role or behind it ("Jane Smith Finance Manager", DS2; "HR Manager Jane Smith", MA1). */
+const rolesOnly = (words: string): string => {
+  const out: string[] = []; let run: string[] = []
+  const end = () => { out.push(...(run.length > 1 ? [ERASED_NAME] : run)); run = [] }
+  for (const w of words.split(/\s+/)) if (NO_PERSON.test(w)) { end(); out.push(w) } else run.push(w)
+  end(); return out.join(' ')
+}
 /** The address of a person's own page on a network. */
 export const isProfile = (address: string): boolean => new RegExp(PROFILE.source, 'iu').test(address)
 export function withoutPeople(text: string, poster: { name?: string | null; email?: string | null; phone?: string | null } = {}): string {
@@ -77,7 +82,7 @@ export function withoutPeople(text: string, poster: { name?: string | null; emai
   for (const word of ownWords(written(poster.name))) out = out.replace(new RegExp(`(?<![\\p{L}\\p{N}])${exact(word)}(?![\\p{L}\\p{N}])`, 'giu'), ERASED_NAME)
   return out.replace(ANY_EMAIL, ERASED_NAME).replace(SPOKEN_EMAIL, ERASED_NAME).replace(PROFILE, ERASED_NAME)
     .replace(SHORT_NUMBER, (_, before: string) => `${before}${ERASED_NAME}`).replace(ANY_NUMBER, found => (NO_CALL.test(found) ? found : ERASED_NAME)).replace(TITLED, ERASED_NAME)
-    .replace(BESIDE, (found, before: string, name: string) => { const person = beforeRole(name); return /\s/.test(person) ? `${before}${ERASED_NAME}${name.slice(person.length)}` : found })
+    .replace(BESIDE, (_, before: string, name: string) => `${before}${rolesOnly(name)}`)
 }
 
 /** Whether a post is over: nobody waits for its answer any more. */

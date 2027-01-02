@@ -90,7 +90,7 @@ const ACTS = {
   'desk.list': { tool: 'desk', action: 'list', fields: ['area', 'offset', 'find', 'seal'] },
   'desk.item': { tool: 'desk', action: 'item', fields: ['area', 'id', 'seal'] },
   'desk.note': { tool: 'desk', action: 'note', fields: ['area', 'id', 'line'] },
-  'desk.notes': { tool: 'desk', action: 'notes', fields: [] },
+  'desk.notes': { tool: 'desk', action: 'notes', fields: ['seal'] },
 } as const satisfies Record<string, { tool: DoorTool; action: string | null; fields: readonly FieldName[]; more?: Record<string, unknown> }>
 export type DoorAct = keyof typeof ACTS
 export const DOOR_ACTS = Object.keys(ACTS) as readonly DoorAct[]

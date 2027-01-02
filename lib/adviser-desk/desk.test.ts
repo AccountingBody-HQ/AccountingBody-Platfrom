@@ -142,8 +142,14 @@ describe('nothing of a person passes', () => {
     const breath = { employer_name: 'Zoltan Ferencz HR Manager' }; expect(JSON.stringify(await listingForDesk(row({ ...breath, description: 'Zoltan leads the team. Ask ferencz. The HR Manager decides.' })))).not.toMatch(/zoltan|ferencz/i)
     expect(String((await listingForDesk(row({ ...breath, description: 'The HR Manager decides.' }))).description)).toBe('The HR Manager decides.')
     expect([ownNameFirm(row({ ...breath, company_name: 'Zoltan Ferencz Accounting', employer_company: '' })), ownNameFirm(row({ employer_name: 'Finance Director', company_name: 'Finance Books', employer_company: '' }))]).toEqual([true, false])
-    for (const [given, left] of [['Report to Jane Smith Finance Manager today', 'Report to [removed] Finance Manager today'], ['Report to Group Finance Director', 'Report to Group Finance Director'], ['Contact Jane Smith Accounting', 'Contact [removed] Accounting']]) expect(withoutPeople(given)).toBe(left)
+    for (const [given, left] of [['Report to Jane Smith Finance Manager today', 'Report to [removed] Finance Manager today'], ['Report to Group Finance Director', 'Report to Group Finance Director'], ['Contact Jane Smith Accounting', 'Contact [removed] Accounting'], ['Contact HR Manager Jane Smith today', 'Contact HR Manager [removed] today'], ['Ask for Tax Partner Jane Smith Audit Department', 'Ask for Tax Partner [removed] Audit Department'], ['Contact Leeds Office', 'Contact Leeds Office']]) expect(withoutPeople(given)).toBe(left)
     expect(await listingForDesk(row({ company_name: 'Example Audit Ltd 0113 496 0000', employer_company: 'x@y.test' }))).toMatchObject({ company: 'Example Audit Ltd [removed]', companySaid: '[removed]' })
+  })
+  it('MA1: a name without a capital letter, or in a script that has none, is a name all the same', async () => {
+    for (const [name, company, text] of [['jane smith', 'jane smith', 'Ask Jane about it.'], ['ዘላለም ከበደ', 'ዘላለም አካውንቲንግ', 'ጥያቄ ካለ ከበደ'], ['jane smith', 'Smith Books', 'x']]) { const r = row({ employer_name: name, company_name: company, employer_company: '', description: text }); expect([name, ownNameFirm(r), Object.keys(await listingForDesk(r)).sort()]).toEqual([name, true, ['held', 'id', 'mark']]) }
+    expect(String((await listingForDesk(row({ employer_name: 'jane smith', description: 'Ask Jane about it. ከበደ' }))).description)).toBe('Ask [removed] about it. ከበደ')
+    expect(ownNameFirm(row({ employer_name: 'hr team', company_name: 'team books', employer_company: '' }))).toBe(false)
+    expect((await listingForDesk(row({ application_url: 'https://m.facebook.com/jane.smith' }))).apply).toMatchObject({ path: '[removed]' })
   })
   it('DS2: a check does not name the sender, whom only the site knows; the firm may be named', async () => {
     expect((await advise({ reason: 'The site shows that Ferencz runs this firm.' })).body.error).toBe(W.person); expect((await advise({ reason: 'Example Audit Ltd stands on the public register.' })).status).toBe(201)

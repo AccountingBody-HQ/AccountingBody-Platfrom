@@ -6,7 +6,7 @@ import Link from 'next/link'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import { invalidProps, useFocusFirstInvalid, useFocusOnShow, useFormIds } from '@/lib/form-a11y'
 import { LINK_RETRY_HEADING, VERIFY_LINK_RETRY_TEXT } from '@/lib/message-rules'
-import { FREELANCING_PATHWAY, freelancingLinkState } from '@/lib/freelancing-pathway'
+import { FREELANCING_PATHWAY, freelancingWordState } from '@/lib/freelancing-pathway'
 import FormErrorSummary from '@/components/FormErrorSummary'
 
 function scrollToRegister(e: React.MouseEvent) {
@@ -136,7 +136,7 @@ function ProgressBar({ currentStep, brand }: { currentStep: number; brand: strin
   )
 }
 
-function FreelancingForm({ isEthioTax, brand }: { isEthioTax: boolean; brand: string }) {
+function FreelancingForm({ isEthioTax, brand, link }: { isEthioTax: boolean; brand: string; link: string | null }) {
   const [currentStep, setCurrentStep] = useState(1)
   const formTopRef = useRef<HTMLDivElement>(null)
   const [form, setForm] = useState({
@@ -147,12 +147,7 @@ function FreelancingForm({ isEthioTax, brand }: { isEthioTax: boolean; brand: st
   const [termsAgreed, setTermsAgreed] = useState(false)
   const [dataConsent, setDataConsent] = useState(false)
   // The e-mail link of a Freelancing Pathways registration comes back to this page with one value in the address.
-  const [status, setStatus] = useState<'idle'|'loading'|'success'|'error'|'confirmed'|'already'|'invalid'|'linkRetry'>(() => {
-    if (typeof window !== 'undefined') {
-      return freelancingLinkState(window.location.search)
-    }
-    return 'idle'
-  })
+  const [status, setStatus] = useState<'idle'|'loading'|'success'|'error'|'confirmed'|'already'|'invalid'|'linkRetry'>(() => freelancingWordState(link))
   const [fieldErrors, setFieldErrors] = useState<Record<string, boolean>>({})
   const [errorAttempt, setErrorAttempt] = useState(0)
   const ids = useFormIds()
@@ -485,7 +480,8 @@ function FreelancingForm({ isEthioTax, brand }: { isEthioTax: boolean; brand: st
   )
 }
 
-export default function FreelancingPathwaysClient({ isEthioTax }: { isEthioTax: boolean }) {
+/** `link`: the word of the e-mail's link, read on the server: the page is drawn with it from the start (HY1). */
+export default function FreelancingPathwaysClient({ isEthioTax, link = null }: { isEthioTax: boolean; link?: string | null }) {
   const brand        = isEthioTax ? '#1A4731' : '#0C1A3D'
   const gold         = '#C9982A'
   const platformName = isEthioTax ? 'EthioTax' : 'Accounting Body'
@@ -622,7 +618,7 @@ export default function FreelancingPathwaysClient({ isEthioTax }: { isEthioTax: 
             </p>
           </div>
           <div className="max-w-2xl mx-auto">
-            <FreelancingForm isEthioTax={isEthioTax} brand={brand} />
+            <FreelancingForm isEthioTax={isEthioTax} brand={brand} link={link} />
           </div>
         </div>
       </section>

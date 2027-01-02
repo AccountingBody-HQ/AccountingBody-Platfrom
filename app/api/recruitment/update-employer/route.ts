@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { getServerSupabase } from "@/lib/supabase-server"
-import { Resend } from "resend"
+import { mailDoor } from "@/lib/mail-door"
 import { escapeHtml, withoutLineBreaks } from "@/lib/html-escape"
 import { changedFields as listChangedFields } from "@/lib/changed-fields"
 import { checkRead } from "@/lib/db-check"
@@ -16,7 +16,7 @@ import { BRIEF_FIELDS, UNREADABLE_BODY_TEXT, cleanFields, postedBody } from "@/l
 export async function POST(req: NextRequest) {
   try {
     const supabase = getServerSupabase("publicWrite")
-    const resend = new Resend(process.env.RESEND_API_KEY)
+    const resend = mailDoor("waited")
     const posted = await postedBody(req)
     if (!posted) return NextResponse.json({ error: UNREADABLE_BODY_TEXT }, { status: 400 })
     const { token } = posted

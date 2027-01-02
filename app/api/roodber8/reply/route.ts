@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
-import { Resend } from 'resend'
+import { mailDoor } from '@/lib/mail-door'
 import { getContactBrand, isEthioTaxPlatformValue } from '@/lib/contact-brand'
 import { reportServerError } from '@/lib/report-error'
 import { checkEmailSend } from '@/lib/email-check'
@@ -14,7 +14,7 @@ export async function POST(req: NextRequest) {
   if (!(await isAuthenticated(req))) {
     return signedOutResponse()
   }
-  const resend = new Resend(process.env.RESEND_API_KEY)
+  const resend = mailDoor('waited')
   try {
     // PA1: the page names the record; who is written to, the name and the site are read from it here. `key` is made once
     // for each written reply: with it the mail service sends the same reply once, however often the button is pressed.

@@ -122,7 +122,7 @@ describe('WB-3c the routes, the form and the admin', () => {
     for (const t of ['>Check Your Email</h2>', 'Thank you. We have sent a link to your email address. Please open it and press the button on the page to confirm your email. Your registration of interest is complete only once you do.</p>',
       '>Email Confirmed</h2>', 'Your email address has been confirmed and your registration of interest is complete. We read every registration and may contact you. Registering your interest does not guarantee work or income.</p>',
       '>Already Confirmed</h2>', 'Your email address has already been confirmed. Your registration of interest is complete.</p>', '>Invalid Link</h2>', '<a href="/freelancing-pathways#register"', '>register your interest again</a>',
-      '{LINK_RETRY_HEADING}', '{VERIFY_LINK_RETRY_TEXT}', '      pathway:           FREELANCING_PATHWAY,\n', 'return freelancingLinkState(window.location.search)',
+      '{LINK_RETRY_HEADING}', '{VERIFY_LINK_RETRY_TEXT}', '      pathway:           FREELANCING_PATHWAY,\n', '(() => freelancingWordState(link))',
       '. I understand you will use my details to read my registration and to contact me about freelancing and your network.\n']) expect(fp, t).toContain(t)
     for (const old of ['Interest Registered', 'not complete until you do', 'share my profile with an employer', 'with our team for review', 'suitable role']) expect(fp, old).not.toContain(old)
     expect(fp).toContain('<section id="register"')

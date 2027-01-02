@@ -10,6 +10,7 @@ vi.mock('@/lib/report-error', () => ({ reportServerError: (name: string) => { D.
 vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => ({ from: (table: string) => {
   const ask = { table, columns: '', head: false, where: [] as unknown[][] }; let insert: Record<string, unknown> | null = null, update: Record<string, unknown> | null = null, cut: [number, number] = [0, 999]
   const answer = (one: boolean) => {
+    if (D.fail === `${table} past` && cut[0] > 0) return { data: null, count: null, error: { code: 'PGRST103' } }
     if (D.fail === table) return { data: null, count: null, error: { code: '57014' } }
     const all = (D.rows[table] ??= [])
     if (insert) { const r = { id: `n${all.length}`, done_at: null, ...insert }; all.push(r); D.changed.push({ table, change: insert }); return { data: r, error: null } }
@@ -56,6 +57,7 @@ describe('the open screens: named columns and no other', () => {
   it('a list: fifty of an area, and what is searched is taken as it is written', async () => {
     const all = await ask({ action: 'list', area: 'articles', offset: 0, find: '' }); expect(all).toMatchObject({ status: 200, body: { area: 'articles', total: 2 } }); expect(JSON.stringify(all.body)).not.toMatch(/A Person|<p>Text/)
     expect((await ask({ action: 'list', area: 'articles', offset: 0, find: '100%' })).body).toMatchObject({ total: 1 }); expect(D.asked.at(-1)?.where).toContainEqual(['ilike', 'title', '%100\\%%'])
+    D.fail = 'articles past'; expect((await ask({ action: 'list', area: 'articles', offset: 50, find: '' })).body).toMatchObject({ total: 2, items: [] })
     D.fail = 'articles'; expect(await ask({ action: 'list', area: 'articles', offset: 0, find: '' })).toEqual({ status: 500, body: { error: W.wrong } }); expect(D.reports).toEqual(['admin desk act failed'])
   })
   it('one item whole, without the author; one that is not there is said', async () => {
@@ -65,7 +67,7 @@ describe('the open screens: named columns and no other', () => {
   it('a job source with its runs and errors: no key, no setting of it, and no address with a key inside an error', async () => {
     const one = await ask({ action: 'item', area: 'providers', id: ID }), text = JSON.stringify(one.body); expect(one.status).toBe(200)
     expect(text).not.toMatch(/SECRET-KEY|app_id=77|a@b\.test|our note/); expect(text).toContain('GET https://api.x.test gave 403'); expect((one.body.item as Row).runs).toHaveLength(1); expect((one.body.item as Row).errors).toHaveLength(1)
-    for (const [given, left] of [['https://u:p@h.test/a/b?c=1 x', 'https://h.test x'], ['token: abc123', 'token: [removed]'], ['"api_key":"abc"', '"api_key":"[removed]"'], ['Authorization: Bearer abc', 'Authorization: [removed]'], ['timeout after 30 s', 'timeout after 30 s']]) expect(withoutAddresses(given)).toBe(left)
+    for (const [given, left] of [['https://u:p@h.test/a/b?c=1 x', 'https://h.test x'], ['token: abc123', 'token: [removed]'], ['"api_key":"abc"', '"api_key":"[removed]"'], ['Authorization: Bearer abc', 'Authorization: [removed]'], ['timeout after 30 s', 'timeout after 30 s'], ['Authorization: Basic YWJj', 'Authorization: [removed]'], ['client_secret=abc', 'client_secret=[removed]'], ['provider 7 gave 403', 'provider 7 gave 403']]) expect(withoutAddresses(given)).toBe(left)
   })
   it('the other screens give numbers alone: no person, no label of the bin, no value of a setting', async () => {
     vi.stubEnv('RESEND_API_KEY', 're_A_VALUE'); const t = await ask({ action: 'totals' }); vi.unstubAllEnvs()
@@ -75,8 +77,8 @@ describe('the open screens: named columns and no other', () => {
     D.fail = 'employer_briefs'; expect(((await ask({ action: 'totals' })).body.people as Row).employer_briefs).toBeNull()
   })
   it('the requests: an area of the list, a number, words, and a key to seal the answer with', () => {
-    for (const good of [{ act: 'desk.totals', seal: SEAL }, { act: 'desk.list', area: 'articles', offset: 0, find: '', seal: SEAL }, { act: 'desk.item', area: 'providers', id: ID, seal: SEAL }, { act: 'desk.note', area: 'questions', id: ID, line: 'Question 4 has two right answers.' }, { act: 'desk.notes' }]) expect([good.act, doorRequestOf(good) !== null]).toEqual([good.act, true])
-    for (const bad of [{ act: 'desk.totals' }, { act: 'desk.list', area: 'candidates', offset: 0, find: '', seal: SEAL }, { act: 'desk.list', area: 'constructor', offset: 0, find: '', seal: SEAL }, { act: 'desk.list', area: 'articles', offset: -1, find: '', seal: SEAL }, { act: 'desk.list', area: 'articles', offset: 0, find: 'x'.repeat(101), seal: SEAL }, { act: 'desk.list', area: 'articles', offset: 0, find: '' }, { act: 'desk.item', area: 'articles', id: 'x', seal: SEAL }, { act: 'desk.note', area: 'questions', id: ID, line: 'Short' }, { act: 'desk.note', area: 'questions', id: ID, line: 'Long enough a line.', state: 'done' }]) expect(doorRequestOf(bad)).toBeNull()
+    for (const good of [{ act: 'desk.totals', seal: SEAL }, { act: 'desk.list', area: 'articles', offset: 0, find: '', seal: SEAL }, { act: 'desk.item', area: 'providers', id: ID, seal: SEAL }, { act: 'desk.note', area: 'questions', id: ID, line: 'Question 4 has two right answers.' }, { act: 'desk.notes', seal: SEAL }]) expect([good.act, doorRequestOf(good) !== null]).toEqual([good.act, true])
+    for (const bad of [{ act: 'desk.totals' }, { act: 'desk.notes' }, { act: 'desk.list', area: 'candidates', offset: 0, find: '', seal: SEAL }, { act: 'desk.list', area: 'constructor', offset: 0, find: '', seal: SEAL }, { act: 'desk.list', area: 'articles', offset: -1, find: '', seal: SEAL }, { act: 'desk.list', area: 'articles', offset: 0, find: 'x'.repeat(101), seal: SEAL }, { act: 'desk.list', area: 'articles', offset: 0, find: '' }, { act: 'desk.item', area: 'articles', id: 'x', seal: SEAL }, { act: 'desk.note', area: 'questions', id: ID, line: 'Short' }, { act: 'desk.note', area: 'questions', id: ID, line: 'Long enough a line.', state: 'done' }]) expect(doorRequestOf(bad)).toBeNull()
   })
 })
 

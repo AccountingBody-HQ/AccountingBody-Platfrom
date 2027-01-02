@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isAuthenticated, signedOutResponse } from '@/lib/admin-auth'
-import { Resend } from 'resend'
+import { mailDoor } from '@/lib/mail-door'
 import { getServerSupabase } from '@/lib/supabase-server'
 import { reportServerError } from '@/lib/report-error'
 import { checkEmailSend } from '@/lib/email-check'
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
       : { name: 'Accounting Body', domain: 'accountingbody.com', color: '#0C1A3D' }
 
     const displayName = firm_name || contact_name || 'Applicant'
-    const resend = new Resend(process.env.RESEND_API_KEY)
+    const resend = mailDoor('waited')
 
     // A1-1: the application's own text says what kind it is. A payroll
     // specialist registered an interest and gets no decision e-mail; a student

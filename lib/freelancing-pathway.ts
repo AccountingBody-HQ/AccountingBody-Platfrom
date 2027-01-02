@@ -32,8 +32,12 @@ export function verifyLandingPath(freelancing: boolean, value: 'true' | 'already
 // The form's state for the value the e-mail link comes back with.
 export type FreelancingLinkState = 'idle' | 'confirmed' | 'already' | 'invalid' | 'linkRetry'
 
+/** The word of the link in the page's address, as the server reads it (HY1); null when there is none, or more than one. */
+export const freelancingLinkWord = (params: Record<string, string | string[] | undefined> | undefined): string | null => (typeof params?.verified === 'string' ? params.verified : null)
 export function freelancingLinkState(search: string): FreelancingLinkState {
-  const value = new URLSearchParams(search).get('verified')
+  return freelancingWordState(new URLSearchParams(search).get('verified'))
+}
+export function freelancingWordState(value: string | null): FreelancingLinkState {
   if (value === 'true') return 'confirmed'
   if (value === 'already') return 'already'
   if (value === 'invalid') return 'invalid'

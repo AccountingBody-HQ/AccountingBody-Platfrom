@@ -43,7 +43,7 @@ export const AREA_PAGE = 50
 const db = () => getServerSupabase('admin')
 const failed = (what: string, error: unknown) => Object.assign(new Error(`adviser desk: ${what}`), { code: errorCode(error) })
 /** A source's own error can quote the address it was asked at, with a key in it: of an address only the host stays. */
-export const withoutAddresses = (text: string): string => text.replace(/\b(https?:\/\/)(?:[^\s\/@]*@)?([^\s\/?#]+)[^\s"'<>)]*/gi, '$1$2').replace(/\b((?:app|api|access)[_-]?(?:id|key|token)|key|token|secret|password|authorization)(["']?\s*[=:]\s*["']?)(?:bearer\s+)?[^\s&"',}]+/gi, '$1$2[removed]')
+export const withoutAddresses = (text: string): string => text.replace(/\b(https?:\/\/)(?:[^\s\/@]*@)?([^\s\/?#]+)[^\s"'<>)]*/gi, '$1$2').replace(/((?:app|api|access|client)?[_-]?(?:id|key|token|secret)|password|authorization)(["']?\s*[=:]\s*["']?)(?:(?:bearer|basic|token|digest)\s+)?[^\s&"',}]+/gi, '$1$2[removed]')
 const tidy = (r: Row): Row => (typeof r.error_message === 'string' ? { ...r, error_message: withoutAddresses(r.error_message) } : r)
 
 /** Fifty of an area, the newest first; `find`: words of the title ('' for all). */
@@ -54,7 +54,7 @@ export async function areaList(name: DeskArea, offset: number, find: string): Pr
   // % _ \\ have a meaning of their own in this kind of search.
   if (find.trim() !== '') q = q.ilike(a.title, `%${find.trim().replace(/[%_\\]/g, '\\$&')}%`)
   const { data, error, count } = await q.order(a.order, { ascending: false }).order('id').range(offset, offset + AREA_PAGE - 1)
-  if (error?.code === 'PGRST103') return { total: offset, items: [] }
+  if (error?.code === 'PGRST103') return { total: (await areaList(name, 0, find)).total, items: [] }
   if (error) throw failed('area not read', error)
   return { total: count ?? 0, items: (data ?? []) as unknown as Row[] }
 }

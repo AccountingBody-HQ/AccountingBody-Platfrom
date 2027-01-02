@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { Resend } from 'resend'
+import { mailDoor } from '@/lib/mail-door'
 import { getJobByManageToken, closeJobByManageToken, type Job, type JobStatus } from '@/lib/jobs'
 import { reportServerError } from '@/lib/report-error'
 import { brandName, compactBrandName, isEthioTaxJobPlatform } from '@/lib/brand'
@@ -11,8 +11,8 @@ import { jobIndexNowUrl, queueIndexNow } from '@/lib/indexnow'
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
-function getResend(): Resend {
-  return new Resend(process.env.RESEND_API_KEY)
+function getResend() {
+  return mailDoor('waited')
 }
 
 // What the holder of the link is shown: the fields the page draws, and no other column of the row. A column added to the

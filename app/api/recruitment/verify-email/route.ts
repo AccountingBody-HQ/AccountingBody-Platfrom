@@ -1,7 +1,7 @@
 import { choicesText } from "@/lib/choices"
 import { NextRequest, NextResponse } from "next/server"
 import { getServerSupabase } from "@/lib/supabase-server"
-import { Resend } from "resend"
+import { mailDoor } from "@/lib/mail-door"
 import { checkRead } from "@/lib/db-check"
 import { checkEmailSend } from "@/lib/email-check"
 import { escapeHtml, withoutLineBreaks } from "@/lib/html-escape"
@@ -56,7 +56,7 @@ export async function POST(req: NextRequest) {
   const named = (pressed.from ?? req.nextUrl.searchParams.get("from")) === FREELANCING_PATHWAY
   try {
     const supabase = getServerSupabase("publicWrite")
-    const resend = new Resend(process.env.RESEND_API_KEY)
+    const resend = mailDoor("waited")
 
     const token = pressed.token
     if (!token) return go(verifyLandingPath(named, "invalid"), req.url)
