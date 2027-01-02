@@ -163,7 +163,7 @@ export async function sendPaymentQuestionEmail(what: string, orderId: string, jo
     'A payment needs a look.',
     `<p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 16px;">${escapeHtml(what)}</p>
      <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 16px;">Order: ${escapeHtml(orderId)}<br>Listing: ${escapeHtml(jobId || 'none is named')}</p>
-     <p style="color:#475569;font-size:15px;line-height:1.7;margin:0;">Nothing was changed by itself. Open the order at the payment service, compare it with the listing, and refund the order named here if the money is not ours.</p>`
+     <p style="color:#475569;font-size:15px;line-height:1.7;margin:0;">Nothing was changed by itself. Open the order at the payment service, and compare it with the listing. Refund it there only if it was paid, is not refunded yet, and the money is not ours.</p>`
   )
   return checkEmailSend(await getResend().emails.send({
     from: 'Accounting Body <noreply@accountingbody.com>',

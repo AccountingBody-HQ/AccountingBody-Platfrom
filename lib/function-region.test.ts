@@ -30,6 +30,7 @@ describe('function region', () => {
       { path: '/api/cron/adviser-door', schedule: '*/2 * * * *' },
       { path: '/api/cron/film-pages', schedule: '41 * * * *' },
       { path: '/api/cron/newsletter', schedule: '9,24,39,54 * * * *' },
+      { path: '/api/cron/waiting-reminder', schedule: '12 8 * * 1-5' },
     ])
   })
 
@@ -43,6 +44,6 @@ describe('function region', () => {
     const lines = text.split('\n')
     const line = '  "regions": ["dub1"],'
     expect(lines.filter((x) => x === line)).toHaveLength(1)
-    expect(sha256(lines.filter((x) => x !== line).join('\n'))).toBe('899161e61eebd2b53ad67cc80bef2db4ae6eefe335c27157448093979b19f2a6')
+    expect(sha256(lines.filter((x) => x !== line).join('\n'))).toBe('6c06f36dc880c68143a7e8351867c39d40c6ea96a09ca553a19b7f6cc65b2caa')
   })
 })

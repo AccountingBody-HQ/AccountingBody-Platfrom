@@ -181,7 +181,7 @@ export async function POST(req: NextRequest) {
     reportServerError('payment notice failed', err, { area: 'public', ...(order ? { code: order } : {}) })
     if (unread) return received()
     // SM1: the service asks a few times and then stops, so the order is named in a letter, which needs no database.
-    if (order) await mailed('team payment question', () => sendPaymentQuestionEmail('A message about this order could not be worked through, because our database did not answer. The payment service sends it again a few times. If the listing has not moved within the hour, work it through by hand.', order, listing, `money/message-not-worked-through/${order}/${eventName}`))
+    if (order) await mailed('team payment question', () => sendPaymentQuestionEmail((eventName === 'order_refunded' ? 'This order was REFUNDED, and the message of it could not be worked through, because our database did not answer. The payment service sends it again a few times. If the listing is not closed within the hour, close it by hand.' : 'This order came in, and the message of it could not be worked through, because our database did not answer. The payment service sends it again a few times. If the listing does not stand as paid within the hour, look at the order and mark it by hand.'), order, listing, `money/message-not-worked-through/${order}/${eventName}`))
     return again()
   }
 }

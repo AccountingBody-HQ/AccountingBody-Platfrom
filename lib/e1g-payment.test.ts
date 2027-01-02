@@ -5,12 +5,12 @@ import { NextRequest } from 'next/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 type Row = Record<string, unknown>
-const w = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], down: false, mails: [] as { to: string; key?: string }[], keys: new Set<string>(), refuse: '' as string, reports: [] as string[], each: null as (() => void) | null }))
-vi.mock('resend', () => ({ Resend: class { emails = { send: async (m: { to: string }, o?: { idempotencyKey?: string }) => {
+const w = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], down: false, mails: [] as { to: string; key?: string }[], texts: [] as string[], keys: new Set<string>(), refuse: '' as string, reports: [] as string[], each: null as (() => void) | null }))
+vi.mock('resend', () => ({ Resend: class { emails = { send: async (m: { to: string; html?: string }, o?: { idempotencyKey?: string }) => {
   if (w.refuse && m.to === w.refuse) return { data: null, error: { name: 'application_error', statusCode: 500 } }
   if (o?.idempotencyKey && w.keys.has(o.idempotencyKey)) return { data: { id: 'same' }, error: null }   // one key, one e-mail
   if (o?.idempotencyKey) w.keys.add(o.idempotencyKey)
-  w.mails.push({ to: m.to, key: o?.idempotencyKey }); return { data: { id: 'x' }, error: null }
+  w.mails.push({ to: m.to, key: o?.idempotencyKey }); w.texts.push(m.html ?? ''); return { data: { id: 'x' }, error: null }
 } } } }))
 vi.mock('@/lib/report-error', () => ({ reportServerError: (label: string, _e: unknown, extra?: { code?: string }) => { w.reports.push(label + (extra?.code ? ` [${extra.code}]` : '')) } }))
 vi.mock('@/lib/supabase-server', () => ({ getServerSupabase: () => ({ from: () => {
@@ -32,7 +32,7 @@ const send = async (event: 'order_created' | 'order_refunded' = 'order_created',
   const { POST } = await import('@/app/api/jobs/employer/webhook/route')
   return (await POST(new NextRequest('https://accountingbody.com/api/jobs/employer/webhook', { method: 'POST', body: raw, headers: { 'X-Signature': createHmac('sha256', 'webhook-test-value').update(raw).digest('hex'), 'X-Event-Name': event } }))).status
 }
-beforeEach(() => { vi.stubEnv('LEMONSQUEEZY_WEBHOOK_SECRET', 'webhook-test-value'); vi.stubEnv('RESEND_API_KEY', 're_test'); vi.stubEnv('ADMIN_EMAIL', 'team@example.com'); vi.spyOn(console, 'error').mockImplementation(() => {}); Object.assign(w, { rows: [listing()], down: false, mails: [], refuse: '', reports: [], each: null }); w.keys.clear() })
+beforeEach(() => { vi.stubEnv('LEMONSQUEEZY_WEBHOOK_SECRET', 'webhook-test-value'); vi.stubEnv('RESEND_API_KEY', 're_test'); vi.stubEnv('ADMIN_EMAIL', 'team@example.com'); vi.spyOn(console, 'error').mockImplementation(() => {}); Object.assign(w, { rows: [listing()], down: false, mails: [], refuse: '', reports: [], each: null, texts: [] }); w.keys.clear() })
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks() })
 const went = () => w.mails.map(m => m.to)
 
@@ -91,6 +91,12 @@ describe('FN1: money that a person has to look at', () => {
     w.mails = []; w.rows = [listing({ status: 'active', payment_status: 'paid', stripe_payment_intent_id: '4242' })]
     for (const refunded_amount of [1000, 1000, 2500]) expect(await send('order_refunded', { status: 'partial_refund', refunded_amount })).toBe(200)
     expect(w.mails.map(m => m.key)).toEqual([1000, 2500].map(n => `money/part-of-a-payment-refunded/4242/${n}`))
+  })
+})
+
+describe('WR1: the letter about a silent database', () => {
+  it('says whether money came in or went back', async () => {
+    w.down = true; await send(); await send('order_refunded'); expect(w.texts.map(t => [/This order came in/.test(t), /REFUNDED/.test(t)])).toEqual([[true, false], [false, true]])
   })
 })
 

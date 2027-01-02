@@ -25,6 +25,7 @@ function normaliseForMatching(s: string): string {
   return (s ?? '')
     .toLowerCase()
     .replace(/&/g, ' and ')
+    .replace(/\baccount (payable|receivable)/g, 'accounts $1')   // WR1: a common spelling
     .replace(/\s+/g, ' ')
     .trim()
 }
