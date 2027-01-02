@@ -3,7 +3,7 @@
 // course" with its two ways: plan it in the Course Planner, or build it from notes that already exist. The second way
 // makes an empty draft and opens it in the course editor. State lives in memory only.
 import { useState, type ReactNode } from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { useRouter } from 'next/navigation'
 import { BookOpen, Plus } from 'lucide-react'
 import StudioTools from '@/components/content-studio/StudioTools'

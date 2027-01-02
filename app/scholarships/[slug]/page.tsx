@@ -5,7 +5,7 @@
 // Not published or unknown → 404. A failed read is an error page, never a 404.
 // SC-5c: a corrected address part forwards for good to the listing's address now.
 // No device storage, no personal data; official links open with rel="noopener".
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 import { notFound, permanentRedirect, redirect } from 'next/navigation'

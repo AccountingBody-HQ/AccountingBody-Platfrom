@@ -2,7 +2,7 @@ import { cache } from 'react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { headers } from 'next/headers'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { getJobBySlug, getJobEndDate, getJobLifecycleState, getSimilarJobs, type Job } from '@/lib/jobs'
 import {
   formatSalary,

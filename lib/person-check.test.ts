@@ -116,7 +116,7 @@ describe.each(screens)('$path', ({ path, routes }) => {
 describe('person check script', () => {
   const touched = [
     ...screens.map(({ path }) => path).filter((path) => source(path).includes('<PersonCheck ')),
-    'components/PersonCheck.tsx',
+    'app/layout.tsx',
     'app/firms-freelancers/join/page.tsx',
     'app/get-help/_service-page-client.tsx',
     'app/global-payroll/[slug]/page.tsx',
@@ -125,8 +125,10 @@ describe('person check script', () => {
     'app/jobs/hire-talent/HireTalentClient.tsx',
   ]
 
-  it('is loaded once, by the root layout', () => {
-    expect(source('app/layout.tsx').split('turnstile/v0/api.js').length - 1).toBe(1)
+  // SP1: with the first form, not with every page; asked for again a few times at most, each time later.
+  it('is loaded by the widget alone, once, and only where a form is drawn', () => {
+    const s = source('components/PersonCheck.tsx'); expect(s.split('turnstile/v0/api.js').length - 1).toBe(1)
+    expect(s).toContain("if (window.turnstile || document.getElementById(SCRIPT_ID) || asks >= MOST_ASKS || waited < asks * 5_000) return\n  asks++"); expect(s).toContain('script.onerror = () => script.remove()'); expect(s).toContain('const MOST_ASKS = 3'); expect(s).toContain('if (askedOn !== window.location.pathname || (asks >= MOST_ASKS && !document.getElementById(SCRIPT_ID))) { asks = 0; askedOn = window.location.pathname }')
   })
 
   it.each(touched)('is not loaded again by %s', (path) => {

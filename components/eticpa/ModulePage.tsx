@@ -7,7 +7,7 @@
 // number (D577 call A), and the empty-module wording and EmptyState (call C).
 import { lessonsBefore } from '@/lib/lesson-numbers'
 import { Fragment } from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { PageHeader } from '@/components/page/PageHeader'
 import { EmptyState } from '@/components/page/EmptyState'
 import { EticpaHeaderButtons, type EticpaButton } from '@/components/eticpa/HeaderButtons'

@@ -2,7 +2,7 @@
 // AccountingBody — Versatile card grid
 // Pinned cards always render first. Three visual variants.
 'use client'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import React from 'react'
 
 const ICON_MAP: Record<string, React.ReactNode> = {

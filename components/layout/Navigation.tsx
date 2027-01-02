@@ -6,7 +6,7 @@
 'use client'
 
 import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { usePathname, useRouter } from 'next/navigation'
 import { LanguageSwitcher, MobileLangSwitcher } from './LanguageSwitcher'
 import { JOBS_NAV, ET_JOBS_NAV } from './nav-data'

@@ -1,6 +1,6 @@
 // app/about/page.tsx
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { canonicalMetadata } from '@/lib/canonical'
 import { getCachedPublishedArticleCount, getCachedPublishedQuestionCount } from '@/lib/db'
 import { formatCountLabel } from '@/lib/job-format'

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { formatSalary, formatRelativeDate, getCompanyInitials, getCompanyColor } from '@/lib/job-format'
 import { formatJobLocation } from '@/app/jobs/listings/jobLocation'
 import { savedJobsErrorMessage, SAVED_JOBS_RETENTION_DAYS } from '@/lib/saved-jobs'

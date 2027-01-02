@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { formatJobCountLabel } from '@/lib/job-format'
 import { brandName } from '@/lib/brand'
 import { PageHeader } from '@/components/page/PageHeader'

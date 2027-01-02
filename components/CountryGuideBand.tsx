@@ -1,7 +1,7 @@
 // components/CountryGuideBand.tsx — a slim band that points to the Country
 // Guide (W4 extras, D661, D664). Accounting Body only (D652, D653): the
 // pages that show it leave it out on EthioTax. No data read, no storage.
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 
 export const COUNTRY_GUIDE_BUTTON = 'Explore the country guides'
 

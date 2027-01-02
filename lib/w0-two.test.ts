@@ -41,8 +41,8 @@ describe('both files that render <html> import the fonts', () => {
   it('globals.css imports no stylesheet and keeps the three font variables', () => {
     const globals = read('app/globals.css')
     expect(globals).not.toMatch(/@import\s*(?:url\(|['"])/)
-    expect(globals).toContain("  --font-display:     'DM Serif Display', Georgia, serif;\n")
-    expect(globals).toContain("  --font-sans:        'DM Sans', system-ui, sans-serif;\n")
+    expect(globals).toContain("  --font-display:     'DM Serif Display', 'DM Serif Display Fallback', Georgia, serif;\n")
+    expect(globals).toContain("  --font-sans:        'DM Sans', 'DM Sans Fallback', 'DM Sans Fallback Android', system-ui, sans-serif;\n")
     expect(globals).toContain("  --font-mono:        'JetBrains Mono', 'Fira Code', monospace;\n")
   })
 })

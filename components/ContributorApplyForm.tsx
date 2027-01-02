@@ -7,7 +7,7 @@
 // is pressed (lib/network-confirm.ts).
 import { isEmailShape } from '@/lib/email-shape'
 import { useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import { invalidProps, useFocusFirstInvalid, useFocusOnShow, useFormIds } from '@/lib/form-a11y'
 import FormErrorSummary from '@/components/FormErrorSummary'

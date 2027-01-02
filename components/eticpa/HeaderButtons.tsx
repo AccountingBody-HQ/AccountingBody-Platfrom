@@ -2,7 +2,7 @@
 // pages (W3-6), in the PageHeader band: the same width (owner, 10 Dec), the
 // first gold, the second outlined; the same classes as PageHeader's own hub
 // buttons. `external` opens the ETICPA website in a new tab.
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 
 export type EticpaButton = { label: string; href: string; srOnly?: string; external?: boolean }
 

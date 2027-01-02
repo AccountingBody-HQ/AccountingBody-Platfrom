@@ -1,15 +1,17 @@
 // components/CookieConsent.tsx
 // Cookie banner (CC-1, owner decision D245): a small, non-blocking region at the bottom of the page with
-// two equal choices. Nothing is shown on the server; the stored choice is read after mount. Google Tag
+// two equal choices. SP1: it stands in the page as the server sends it, so it is seen at once (drawn after all scripts it was
+// the last thing to appear on a phone); lib/consent.ts CONSENT_EARLY keeps it away from a visitor who has chosen. Google Tag
 // Manager and Google AdSense load only through lib/consent.ts, and only after "Accept cookies".
 
 'use client'
 
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import {
   applyConsent,
   clearGoogleCookies,
+  consentReady,
   focusScrollDelta,
   isPinned,
   readConsent,
@@ -23,7 +25,7 @@ type Props = { gtmId: string; adsenseId: string; isEthioTax: boolean }
 type Mode = 'first' | 'settings' | null
 
 export default function CookieConsent({ gtmId, adsenseId, isEthioTax }: Props) {
-  const [mode, setMode] = useState<Mode>(null)
+  const [mode, setMode] = useState<Mode>('first')
   const [current, setCurrent] = useState<ConsentChoice | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const titleRef = useRef<HTMLParagraphElement>(null)
@@ -33,8 +35,8 @@ export default function CookieConsent({ gtmId, adsenseId, isEthioTax }: Props) {
   useEffect(() => {
     const stored = readConsent()
     setCurrent(stored)
-    if (stored) applyConsent(stored, { gtmId, adsenseId })
-    else setMode('first')
+    if (stored) { applyConsent(stored, { gtmId, adsenseId }); setMode(null) }
+    consentReady()
     return subscribeConsent((e) => {
       if (e !== 'open') return
       returnTo.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -43,15 +45,11 @@ export default function CookieConsent({ gtmId, adsenseId, isEthioTax }: Props) {
     })
   }, [gtmId, adsenseId])
 
-  // Opened from "Cookie settings" (a user action): move focus to the banner title. Never on page load.
-  useEffect(() => {
-    if (mode === 'settings') titleRef.current?.focus()
-  }, [mode])
-
   // While the banner shows, keep its height free at the bottom of the page (app/globals.css).
   useEffect(() => {
     const el = ref.current
-    if (!mode || !el) return
+    // A visitor who has chosen already: the first drawing (the same as the server's) makes no room for a notice he does not see.
+    if (!mode || !el || (mode === 'first' && readConsent())) return
     const root = document.documentElement
     const set = () => root.style.setProperty('--consent-height', `${el.getBoundingClientRect().height}px`)
     set()
@@ -63,6 +61,12 @@ export default function CookieConsent({ gtmId, adsenseId, isEthioTax }: Props) {
       root.removeAttribute('data-consent-open')
       root.style.removeProperty('--consent-height')
     }
+  }, [mode])
+
+  // Opened from "Cookie settings" (a user action): move focus to the banner title. Never on page load.
+  // SP1: after the effect above, which makes the notice visible on a page whose visitor had chosen already: what is not shown takes no focus.
+  useEffect(() => {
+    if (mode === 'settings') titleRef.current?.focus()
   }, [mode])
 
   // While the banner shows, an item reached with the keyboard must not be left behind it (WCAG 2.2 SC 2.4.11).
@@ -171,8 +175,8 @@ export default function CookieConsent({ gtmId, adsenseId, isEthioTax }: Props) {
           )}
         </div>
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:mt-0 lg:w-[30rem] lg:shrink-0">
-          <button type="button" onClick={() => choose('accepted')} className={buttonClass}>Accept cookies</button>
-          <button type="button" onClick={() => choose('declined')} className={buttonClass}>Reject non-essential cookies</button>
+          <button type="button" data-consent-choice="accepted" onClick={() => choose('accepted')} className={buttonClass}>Accept cookies</button>
+          <button type="button" data-consent-choice="declined" onClick={() => choose('declined')} className={buttonClass}>Reject non-essential cookies</button>
         </div>
       </div>
     </div>

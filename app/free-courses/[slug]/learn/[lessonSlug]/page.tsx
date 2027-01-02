@@ -2,7 +2,7 @@
 // Accounting Body — Lesson Player v4
 
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import { getPublicLessonData } from '@/lib/coursesNew'

@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import type { Job } from '@/lib/jobs'
 import { brandName } from '@/lib/brand'
 import { decodeHtmlEntities } from '@/lib/html-entities'

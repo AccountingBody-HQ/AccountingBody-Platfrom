@@ -98,9 +98,9 @@ const config: Config = {
 
       fontFamily: {
         // Display: DM Serif Display — editorial gravitas for headings
-        display: ['"DM Serif Display"', 'Georgia', 'serif'],
+        display: ['"DM Serif Display"', '"DM Serif Display Fallback"', 'Georgia', 'serif'],
         // Body: DM Sans — clean, modern, highly legible, pairs with DM Serif
-        sans: ['"DM Sans"', 'system-ui', 'sans-serif'],
+        sans: ['"DM Sans"', '"DM Sans Fallback"', '"DM Sans Fallback Android"', 'system-ui', 'sans-serif'],
         // Mono: JetBrains Mono — for code, formulas, accounting figures
         mono: ['"JetBrains Mono"', '"Fira Code"', 'monospace'],
       },

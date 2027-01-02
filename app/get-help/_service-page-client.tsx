@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic'
 
 import { useState, useRef } from 'react'
 import { notFound } from 'next/navigation'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import PersonCheck, { type PersonCheckHandle } from '@/components/PersonCheck'
 import { useFocusOnReturn, useFormIds, useFocusOnShow } from '@/lib/form-a11y'
 import PrivacyNote from '@/components/PrivacyNote'

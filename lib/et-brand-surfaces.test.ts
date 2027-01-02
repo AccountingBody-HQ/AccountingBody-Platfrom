@@ -77,7 +77,7 @@ describe('one server-rendered brand mechanism (ET-3)', () => {
   it('the root layout marks only the EthioTax <html>', () => {
     const layout = read('app/layout.tsx')
     // SR-1 (D588): no smooth-scroll class on <html>, so the Back button returns at once to where the visitor was
-    expect(layout).toContain(`<html lang="en-GB" data-brand={isEthioTax ? 'ethiotax' : undefined}>`)
+    expect(layout).toContain(`<html lang="en-GB" data-brand={isEthioTax ? 'ethiotax' : undefined} suppressHydrationWarning>`)
     expect((layout.match(/<html\b/g) || []).length).toBe(1)
     // React leaves an undefined attribute out, so the Accounting Body tag is byte-identical to before.
     const tag = (b: string | undefined) => {

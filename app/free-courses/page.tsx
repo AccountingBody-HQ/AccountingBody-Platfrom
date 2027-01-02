@@ -3,7 +3,7 @@
 // PRIMARY URL for all courses content. /study/courses, /courses, /course
 // all redirect here. This is the Google-indexed canonical page.
 
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { JobsRecruitmentSection } from '@/components/JobsRecruitmentSection'

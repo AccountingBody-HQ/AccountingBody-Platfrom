@@ -4,7 +4,7 @@
 // Sizes: xs, sm, md, lg, xl
 
 import React from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 
 type ButtonVariant =
   | 'primary'     // Navy filled — main CTAs

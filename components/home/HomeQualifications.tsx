@@ -3,7 +3,7 @@
 // (lib/qualification-links.ts): the list's order; Accounting Body shows every
 // shown qualification; EthioTax shows ETICPA first, then the list without
 // ICAEW. Server-safe; no hooks.
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { ETICPA_QUALIFICATION } from '@/lib/qualification-links'
 import { hubExamBodyText, studyStyle, type StudyStyle } from '@/lib/study-styles'
 import type { Subject } from '@/lib/subjects-rules'

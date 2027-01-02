@@ -4,7 +4,7 @@
 // The default classes are the light-form small print (app/get-help/accounting-bookkeeping/page.tsx:363)
 // and link (app/contact/ContactForm.tsx:374); a form on a dark background passes its own.
 
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 
 export const PRIVACY_NOTE_TEXT = 'We use these details only to deal with your request. See our Privacy Policy.'
 

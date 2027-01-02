@@ -4,7 +4,7 @@
 // market), so a qualification switched on in admin gets this page with no
 // code change. Server-safe and client-safe: no hooks, no browser storage, no
 // brand read (/study/<slug> takes its band colour from CSS, W3-1).
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import type { ReactNode } from 'react'
 import type { Subject } from '@/lib/subjects-rules'
 import type { StudyStyle } from '@/lib/study-styles'

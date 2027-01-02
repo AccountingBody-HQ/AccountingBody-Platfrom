@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { getArticleBySlug, getPublicQuestionSetBySlug, getPublicQuestionsBySetId } from '@/lib/db'

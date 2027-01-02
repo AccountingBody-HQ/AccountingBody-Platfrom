@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useEffect, useCallback, useId, useRef } from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { TIME_UP_TEXT, announcementAt, examEndAt, momentsPassedAtStart, secondsLeftAt } from '@/lib/mock-exam-timer'
 import { addHistory, clearExpiredAttempts, deviceStorage, isPracticeKeeping, lastResult, mockAttemptKey, mockExamId, removeAttempt, saveAttempt, setPracticeKeeping, tidyPracticeStorage, topicScores, type HistoryItem } from '@/lib/practice-store'
 import { KEEP_BUTTON_TEXT, MOCK_KEPT_TEXT, keepOfferText } from '@/lib/practice-keep'

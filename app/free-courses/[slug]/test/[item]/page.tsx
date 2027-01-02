@@ -3,7 +3,7 @@
 // It is reached from its course and lessons only: search engines are asked not to list it, and the answers a visitor
 // gives stay in the page. A test that does not belong to a published planned course is not found.
 import type { Metadata } from 'next'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { notFound } from 'next/navigation'
 import CourseTestPlayer from '@/components/course/CourseTestPlayer'
 import { getRequestBrand } from '@/lib/brand-server'

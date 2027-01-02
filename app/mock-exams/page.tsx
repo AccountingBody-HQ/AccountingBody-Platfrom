@@ -1,5 +1,5 @@
 // app/mock-exams/page.tsx
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { redirect } from 'next/navigation'
 import { headers } from 'next/headers'
 import type { Metadata } from 'next'

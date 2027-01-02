@@ -1,6 +1,6 @@
 // The podcast's pieces (release C4): the list, one episode with its player, its notes and its transcript, and the address for
 // other apps. No state and no script: everything is made on the server, and the sound is asked for only when somebody plays it.
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { plannedDay } from '@/lib/course-planned-html'
 import { londonDay } from '@/lib/news-public'
 import { FEED_URL, clockOf, episodePath, paragraphsOf } from '@/lib/podcast/episode'

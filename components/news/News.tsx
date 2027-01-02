@@ -1,6 +1,6 @@
 // The News section's pieces (release D1b): the list, one item's text as our own clean text (OW1: no source mark and no list of sources), and its corrections. No state and no
 // script: everything is made on the server.
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import HtmlRenderer from '@/components/HtmlRenderer'
 import { newsPath, type NewsCorrection, type NewsEntry, type NewsItem } from '@/lib/news-public'
 import { plannedDay } from '@/lib/course-planned-html'

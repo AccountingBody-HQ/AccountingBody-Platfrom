@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { PageHeader } from '@/components/page/PageHeader'
 import { EticpaHeaderButtons } from '@/components/eticpa/HeaderButtons'
 import { redirect } from 'next/navigation'

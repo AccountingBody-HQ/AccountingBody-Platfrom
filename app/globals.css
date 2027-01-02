@@ -73,8 +73,8 @@
   --border-brand:     var(--color-navy-200);
 
   /* ── Typography ───────────────────────────────────────────── */
-  --font-display:     'DM Serif Display', Georgia, serif;
-  --font-sans:        'DM Sans', system-ui, sans-serif;
+  --font-display:     'DM Serif Display', 'DM Serif Display Fallback', Georgia, serif;
+  --font-sans:        'DM Sans', 'DM Sans Fallback', 'DM Sans Fallback Android', system-ui, sans-serif;
   --font-mono:        'JetBrains Mono', 'Fira Code', monospace;
 
   /* ── Spacing scale ────────────────────────────────────────── */
@@ -913,6 +913,9 @@ font { display: inline !important; }
 
 /* Cookie banner (CC-1): only while it shows, keep its height free so it never covers the focused item,
    the end of the page or the bars pinned to the bottom (job apply bar, course bar, back to top). */
+/* SP1: the notice stands in the page as the server sends it, so it is seen at once; the head's small script marks a page whose
+   visitor has chosen already, before the first drawing, and the notice stays away unless he opens it again himself. */
+html[data-consent-known]:not([data-consent-open]) #cookie-banner { display: none; }
 html[data-consent-open] { scroll-padding-bottom: var(--consent-height, 0px); }
 html[data-consent-open] body { padding-bottom: var(--consent-height, 0px); }
 html[data-consent-open] .fixed.bottom-0:not(#cookie-banner),
@@ -1083,4 +1086,32 @@ html[data-consent-open] #et-wa-btn {
    (the site footer): the page leaves room for it. */
 @media (max-width: 1023px) {
   body:has([data-course-mobile-bar]) { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+}
+
+/* SP1: what stands in until the site's own fonts have come, made as wide and as high as they are, so that no line breaks anew
+   and nothing on the page moves when they arrive (the home page moved by 0.16 on a phone; 0.1 is the most a page may move).
+   The figures are worked out from the fonts' own tables (ab-control prework/s87/ecosystem/sp1/harness/fallback-fonts.py). */
+@font-face {
+  font-family: 'DM Sans Fallback';
+  src: local('Arial'), local('Liberation Sans');
+  size-adjust: 105.05%;
+  ascent-override: 94.43%;
+  descent-override: 29.51%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'DM Sans Fallback Android';
+  src: local('Roboto');
+  size-adjust: 104.66%;
+  ascent-override: 94.78%;
+  descent-override: 29.62%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'DM Serif Display Fallback';
+  src: local('Times New Roman'), local('Liberation Serif');
+  size-adjust: 110.85%;
+  ascent-override: 93.46%;
+  descent-override: 30.22%;
+  line-gap-override: 0%;
 }

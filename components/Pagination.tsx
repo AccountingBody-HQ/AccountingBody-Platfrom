@@ -1,7 +1,7 @@
 'use client'
 
 import { useId, useState, type MouseEvent } from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { useRouter } from 'next/navigation'
 import { computePageItems, nextPageTarget, parseJumpToPage, prevPageTarget } from './pagination'
 

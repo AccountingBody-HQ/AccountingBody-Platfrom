@@ -15,7 +15,7 @@
 // `brandFromCss` (W3-1): for a page that must not read the request brand
 // (/study/<subject>, D318), the band takes the navy class that the EthioTax
 // <html> already turns green (app/globals.css, ET-3) — the same two colours.
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import type { ReactNode } from 'react'
 
 export type PageHeaderKind = 'hub' | 'detail' | 'quiet'

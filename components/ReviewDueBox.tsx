@@ -6,7 +6,7 @@
 // no box, so the page looks the same until something is due.
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
+import Link from '@/components/QuietLink'
 import { deviceStorage, isPracticeKeeping, tidyPracticeStorage } from '@/lib/practice-store'
 import { DUE_BOX_SETS, dueBoxLine, dueSummary, type DueSet } from '@/lib/practice-review'
 
