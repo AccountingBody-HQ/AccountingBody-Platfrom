@@ -651,13 +651,442 @@ const IRELAND: Country = {
   ],
 }
 
+// ---- Batch 3 (CG3, 2 January 2027): South Africa, India, Kenya, Nigeria, Singapore, New Zealand. Every line was read on the
+// page its source names on that day; research notes: ab-control prework/s87/w4/FACTS-BATCH3.md.
+const IFAC_ZA = { label: 'IFAC member profile: South Africa', url: 'https://www.ifac.org/about-ifac/membership/profile/south-africa' }
+const SAICA_CA = { label: 'SAICA: how to become a CA(SA)', url: 'https://www.saica.org.za/become-a-member/how-to-become-a-member/chartered-accountant-casa/how-to-become-a-chartered-accountant-casa' }
+const SAIPA_ZA = { label: 'IFAC member: South African Institute of Professional Accountants', url: 'https://www.ifac.org/about-ifac/membership/members/south-african-institute-professional-accountants' }
+
+const SOUTH_AFRICA: Country = {
+  slug: 'south-africa',
+  name: 'South Africa',
+  code: 'ZA',
+  owner: 'accountingbody',
+  intro: 'Jobs, payroll, tax, accounting and business in South Africa: professional help, the key facts and free study, in one place.',
+  jobsCountry: 'South Africa',
+  market: 'uk-international',
+  readOn: '2 January 2027',
+  localRoute: {
+    intro: 'South Africa\'s two main routes: the CA(SA) of SAICA, which also leads to registration as an auditor, and the PA(SA) of SAIPA.',
+    routes: [
+      {
+        body: 'SAICA',
+        title: 'CA(SA): Chartered Accountant (South Africa)',
+        text: 'The chartered accountancy qualification of the South African Institute of Chartered Accountants.',
+        details: [
+          { label: 'Entry', text: 'An undergraduate degree, then a postgraduate qualification endorsed by SAICA.' },
+          { label: 'Exams', text: 'The Initial Assessment of Competence (IAC) and the Assessment of Professional Competence (APC).' },
+          { label: 'Experience', text: 'A training programme with a training office accredited by SAICA, and a professional programme.' },
+          { label: 'Membership', text: 'Members use the designation CA(SA).' },
+        ],
+        officialUrl: 'https://www.saica.org.za/become-a-member/how-to-become-a-member/chartered-accountant-casa/how-to-become-a-chartered-accountant-casa',
+        sources: [SAICA_CA, IFAC_ZA],
+      },
+      {
+        body: 'SAIPA',
+        title: 'PA(SA): Professional Accountant (South Africa)',
+        text: 'The qualification of the South African Institute of Professional Accountants, a voluntary body for professional accountants.',
+        details: [
+          { label: 'Entry', text: 'An accredited academic programme.' },
+          { label: 'Experience', text: 'Structured practical experience.' },
+          { label: 'Exams', text: 'SAIPA\'s professional examinations.' },
+          { label: 'Membership', text: 'Only SAIPA members may use the designation PA(SA).' },
+        ],
+        officialUrl: 'https://www.saipa.co.za/',
+        sources: [SAIPA_ZA, IFAC_ZA],
+      },
+    ],
+  },
+  facts: [
+    {
+      label: 'Regulator',
+      summary: 'Independent Regulatory Board for Auditors (IRBA)',
+      text: 'The Independent Regulatory Board for Auditors (IRBA), created by the Auditing Profession Act 2005, registers, inspects and disciplines auditors. Other accountants belong to professional bodies such as SAICA and SAIPA.',
+      sources: [IFAC_ZA],
+    },
+    {
+      label: 'Currency',
+      summary: 'South African rand (ZAR)',
+      text: 'South African rand (ZAR).',
+      sources: [{ label: 'South African Reserve Bank: banknotes', url: 'https://www.resbank.co.za/en/home/what-we-do/banknotes-and-coin/Banknotes' }],
+    },
+    {
+      label: 'Accounting standards',
+      text: 'Companies whose securities trade in public markets use IFRS. Under the Companies Act 2008 other companies use IFRS or the IFRS for SMEs Standard, which South Africa adopted without changes, according to their public interest score.',
+      sources: [{ label: 'IFRS Foundation: use of IFRS in South Africa', url: 'https://www.ifrs.org/use-around-the-world/use-of-ifrs-standards-by-jurisdiction/view-jurisdiction/south-africa/' }, IFAC_ZA],
+    },
+    {
+      label: 'Auditing standards',
+      text: 'International Standards on Auditing (ISA), adopted by the IRBA.',
+      sources: [IFAC_ZA],
+    },
+    {
+      label: 'Who may carry out a statutory audit',
+      text: 'Individuals registered with the IRBA as Registered Auditors, in firms that are registered too. Registration asks for the CA(SA) qualification and the IRBA\'s Audit Development Programme.',
+      sources: [IFAC_ZA],
+    },
+  ],
+}
+
+const IFAC_IN = { label: 'IFAC member profile: India', url: 'https://www.ifac.org/about-ifac/membership/profile/india' }
+const ICAI_FAQ = { label: 'ICAI: questions on the CA course', url: 'https://icai-call-sahayata.icai.org/assets/pdf/About-CA-Course-Oro-FAQ.pdf' }
+const ICAI_IFAC = { label: 'IFAC member: Institute of Chartered Accountants of India', url: 'https://www.ifac.org/about-ifac/membership/members/institute-chartered-accountants-india' }
+const ICMAI_IFAC = { label: 'IFAC member: Institute of Cost Accountants of India', url: 'https://www.ifac.org/about-ifac/membership/members/institute-cost-accountants-india' }
+
+const INDIA: Country = {
+  slug: 'india',
+  name: 'India',
+  code: 'IN',
+  owner: 'accountingbody',
+  intro: 'Jobs, payroll, tax, accounting and business in India: professional help, the key facts and free study, in one place.',
+  jobsCountry: 'India',
+  market: 'uk-international',
+  readOn: '2 January 2027',
+  localRoute: {
+    intro: 'India\'s two accountancy institutes, each under its own Act: ICAI for chartered accountants and ICMAI for cost and management accountants.',
+    routes: [
+      {
+        body: 'ICAI',
+        title: 'CA: Chartered Accountancy Course',
+        text: 'The qualification of the Institute of Chartered Accountants of India, whose members alone may audit financial statements under the law.',
+        details: [
+          { label: 'Entry', text: 'The Foundation course after school, or straight to Intermediate for graduates who meet the institute\'s marks.' },
+          { label: 'Exams', text: 'Three levels: Foundation, Intermediate and Final, with self-paced online modules.' },
+          { label: 'Experience', text: 'Two years of practical training.' },
+          { label: 'Membership', text: 'Chartered Accountant (CA), a title protected by law.' },
+        ],
+        officialUrl: 'https://www.icai.org/post/scheme-of-education-and-training',
+        sources: [{ label: 'ICAI: scheme of education and training', url: 'https://www.icai.org/post/scheme-of-education-and-training' }, ICAI_FAQ, ICAI_IFAC],
+      },
+      {
+        body: 'ICMAI',
+        title: 'CMA: Cost and Management Accountant',
+        text: 'The qualification of the Institute of Cost Accountants of India, which regulates cost and management accountants under an Act of its own.',
+        details: [
+          { label: 'Work', text: 'Members may carry out cost audits; audits of financial statements belong to members of ICAI.' },
+        ],
+        officialUrl: 'https://icmai.in/',
+        sources: [ICMAI_IFAC],
+      },
+    ],
+  },
+  facts: [
+    {
+      label: 'Regulator',
+      summary: 'Institute of Chartered Accountants of India (ICAI)',
+      text: 'The Institute of Chartered Accountants of India (ICAI) regulates chartered accountants under the Chartered Accountants Act, 1949. The National Financial Reporting Authority (NFRA) oversees the auditors of certain classes of companies under the Companies Act, 2013.',
+      sources: [IFAC_IN],
+    },
+    {
+      label: 'Currency',
+      summary: 'Indian rupee (INR)',
+      text: 'Indian rupee (INR). One rupee is 100 paise.',
+      sources: [{ label: 'Reserve Bank of India: questions on Indian currency', url: 'https://www.rbi.org.in/scripts/FAQView.aspx?Id=136' }],
+    },
+    {
+      label: 'Accounting standards',
+      text: 'Listed companies and certain other classes of companies apply Indian Accounting Standards (Ind AS), which are converged with IFRS with some changes of their own. Other companies apply the Accounting Standards (AS).',
+      sources: [IFAC_IN, { label: 'IFRS Foundation: use of IFRS in India', url: 'https://www.ifrs.org/content/ifrs/home/use-around-the-world/use-of-ifrs-standards-by-jurisdiction/view-jurisdiction.html/india' }],
+    },
+    {
+      label: 'Auditing standards',
+      text: 'Standards on Auditing (SAs), issued by ICAI and based on the International Standards on Auditing with changes of their own.',
+      sources: [IFAC_IN],
+    },
+    {
+      label: 'Who may carry out a statutory audit',
+      text: 'Members of ICAI who hold a valid certificate of practice.',
+      sources: [ICAI_IFAC],
+    },
+  ],
+}
+
+const IFAC_KE = { label: 'IFAC member profile: Kenya', url: 'https://www.ifac.org/about-ifac/membership/profile/kenya' }
+const KASNEB_CPA = { label: 'KASNEB: the CPA course', url: 'https://www.kasneb.or.ke/cpa' }
+
+const KENYA: Country = {
+  slug: 'kenya',
+  name: 'Kenya',
+  code: 'KE',
+  owner: 'accountingbody',
+  intro: 'Jobs, payroll, tax, accounting and business in Kenya: professional help, the key facts and free study, in one place.',
+  jobsCountry: 'Kenya',
+  market: 'uk-international',
+  readOn: '2 January 2027',
+  localRoute: {
+    intro: 'Kenya\'s accountancy route has two bodies: KASNEB sets the examinations and ICPAK admits and regulates the members.',
+    routes: [
+      {
+        body: 'KASNEB and ICPAK',
+        title: 'CPA(K): Certified Public Accountant (Kenya)',
+        text: 'The CPA course and examinations of KASNEB, and membership of the Institute of Certified Public Accountants of Kenya.',
+        details: [
+          { label: 'Entry', text: 'A degree, the school certificate (KCSE) with the grade KASNEB asks for, or a recognised diploma.' },
+          { label: 'Exams', text: 'Three levels: Foundation, Intermediate and Advanced.' },
+          { label: 'Experience', text: 'Practical experience, or KASNEB\'s work simulation workshops.' },
+          { label: 'Membership', text: 'The designation CPA(K) is reserved for members of ICPAK.' },
+        ],
+        officialUrl: 'https://www.kasneb.or.ke/cpa',
+        sources: [KASNEB_CPA, { label: 'KASNEB: qualifications booklet', url: 'https://www.kasneb.or.ke/sites/default/files/2026-04/QUALIFICATIONS%20BOOKLET.pdf' }, IFAC_KE],
+      },
+    ],
+  },
+  facts: [
+    {
+      label: 'Regulator',
+      summary: 'Institute of Certified Public Accountants of Kenya (ICPAK)',
+      text: 'The Institute of Certified Public Accountants of Kenya (ICPAK) regulates certified public accountants under the Accountants Act, 2008. Kenya has no separate authority for the oversight of auditors.',
+      sources: [IFAC_KE, { label: 'IFAC member: Institute of Certified Public Accountants of Kenya', url: 'https://www.ifac.org/about-ifac/membership/members/institute-certified-public-accountants-kenya' }],
+    },
+    {
+      label: 'Currency',
+      summary: 'Kenya shilling (KES)',
+      text: 'Kenya shilling (KES).',
+      sources: [{ label: 'Central Bank of Kenya: currency history', url: 'https://www.centralbank.go.ke/currency-history/' }],
+    },
+    {
+      label: 'Accounting standards',
+      text: 'Listed companies, financial institutions and some companies owned by the government use IFRS. Entities that are not publicly accountable may use the IFRS for SMEs Accounting Standard.',
+      sources: [{ label: 'IFRS Foundation: use of IFRS in Kenya', url: 'https://www.ifrs.org/use-around-the-world/use-of-ifrs-standards-by-jurisdiction/view-jurisdiction/kenya/' }, IFAC_KE],
+    },
+    {
+      label: 'Auditing standards',
+      text: 'International Standards on Auditing (ISA), adopted as they are issued.',
+      sources: [IFAC_KE],
+    },
+    {
+      label: 'Who may carry out a statutory audit',
+      text: 'Accountants who hold a practising certificate and a licence granted by ICPAK. Banks, insurers and savings co-operatives need an auditor approved by their own regulator.',
+      sources: [IFAC_KE],
+    },
+  ],
+}
+
+const IFAC_NG = { label: 'IFAC member profile: Nigeria', url: 'https://www.ifac.org/about-ifac/membership/profile/nigeria' }
+const ICAN_JOIN = { label: 'ICAN: become a member', url: 'https://icanig.org/nacitest/members/become-a-member.php' }
+
+const NIGERIA: Country = {
+  slug: 'nigeria',
+  name: 'Nigeria',
+  code: 'NG',
+  owner: 'accountingbody',
+  intro: 'Jobs, payroll, tax, accounting and business in Nigeria: professional help, the key facts and free study, in one place.',
+  jobsCountry: 'Nigeria',
+  market: 'uk-international',
+  readOn: '2 January 2027',
+  localRoute: {
+    intro: 'Nigeria has two accountancy bodies, each set up by its own Act: ICAN and ANAN. Members of both may audit.',
+    routes: [
+      {
+        body: 'ICAN',
+        title: 'ACA: Chartered Accountant',
+        text: 'The chartered accountancy qualification of the Institute of Chartered Accountants of Nigeria.',
+        details: [
+          { label: 'Exams', text: 'Three levels: Foundation, Skills and Professional.' },
+          { label: 'Experience', text: 'At least three years of practical work experience.' },
+          { label: 'Membership', text: 'Members are chartered accountants, enrolled as associates or fellows.' },
+        ],
+        officialUrl: 'https://icanig.org/nacitest/members/become-a-member.php',
+        sources: [{ label: 'ICAN: professional examination syllabus', url: 'https://icanig.org/ican/assets/docs/ICAN_SYLLABUS_2026_Final_Updated_NEW.pdf' }, ICAN_JOIN, { label: 'Institute of Chartered Accountants of Nigeria Act', url: 'https://icanig.org/documents/ICAN_Act.pdf' }],
+      },
+      {
+        body: 'ANAN',
+        title: 'CNA: Certified National Accountant',
+        text: 'The qualification of the Association of National Accountants of Nigeria.',
+        details: [
+          { label: 'Entry', text: 'A university degree or a Higher National Diploma in accountancy.' },
+          { label: 'Study', text: 'A professional programme at the Nigerian College of Accountancy, with the professional examinations.' },
+          { label: 'Experience', text: 'Practical experience through ANAN\'s Accountant-in-Training programme.' },
+          { label: 'Membership', text: 'Certified National Accountant (CNA).' },
+        ],
+        officialUrl: 'https://anan.org.ng/',
+        sources: [{ label: 'IFAC member: Association of National Accountants of Nigeria', url: 'https://www.ifac.org/about-ifac/membership/members/association-national-accountants-nigeria-0' }, IFAC_NG],
+      },
+    ],
+  },
+  facts: [
+    {
+      label: 'Regulator',
+      summary: 'Financial Reporting Council of Nigeria (FRC)',
+      text: 'The Financial Reporting Council of Nigeria (FRC), under the Financial Reporting Council of Nigeria Act, adopts the accounting and auditing standards, and registers and inspects the auditors of public interest entities. ICAN and ANAN regulate their own members.',
+      sources: [IFAC_NG],
+    },
+    {
+      label: 'Currency',
+      summary: 'Naira (NGN)',
+      text: 'Naira (NGN). One naira is 100 kobo.',
+      sources: [{ label: 'Central Bank of Nigeria: history of Nigerian currency', url: 'https://www.cbn.gov.ng/currency/historycur.html' }],
+    },
+    {
+      label: 'Accounting standards',
+      text: 'Listed companies and other public interest entities use IFRS. Small and medium-sized entities use the IFRS for SMEs Standard, and the smallest may use simpler rules.',
+      sources: [{ label: 'IFRS Foundation: use of IFRS in Nigeria', url: 'https://www.ifrs.org/content/dam/ifrs/publications/jurisdictions/pdf-profiles/nigeria-ifrs-profile.pdf' }, IFAC_NG],
+    },
+    {
+      label: 'Auditing standards',
+      text: 'International Standards on Auditing (ISA), adopted by the FRC.',
+      sources: [IFAC_NG],
+    },
+    {
+      label: 'Who may carry out a statutory audit',
+      text: 'Members of ICAN or ANAN who hold their body\'s practising licence or certificate. Audits of public interest entities also need registration with the FRC.',
+      sources: [IFAC_NG],
+    },
+  ],
+}
+
+const IFAC_SG = { label: 'IFAC member profile: Singapore', url: 'https://www.ifac.org/about-ifac/membership/profile/singapore' }
+const ACRA_SCAQ = { label: 'ACRA: Singapore Chartered Accountant Qualification', url: 'https://www.acra.gov.sg/advancing-accountancy/singapore-chartered-accountant-qualification/' }
+
+const SINGAPORE: Country = {
+  slug: 'singapore',
+  name: 'Singapore',
+  code: 'SG',
+  owner: 'accountingbody',
+  intro: 'Jobs, payroll, tax, accounting and business in Singapore: professional help, the key facts and free study, in one place.',
+  jobsCountry: 'Singapore',
+  market: 'uk-international',
+  readOn: '2 January 2027',
+  localRoute: {
+    intro: 'Singapore has its own chartered qualification, run by the Institute of Singapore Chartered Accountants (ISCA) for the regulator, ACRA.',
+    routes: [
+      {
+        body: 'ISCA',
+        title: 'CA (Singapore): Singapore Chartered Accountant Qualification',
+        text: 'The national chartered accountancy qualification, open to people with many kinds of earlier study.',
+        details: [
+          { label: 'Entry', text: 'A diploma or a degree; graduates in accountancy of Singapore\'s autonomous universities may go straight to the Professional Programme.' },
+          { label: 'Exams', text: 'The Foundation Programme, where it is needed, and the Professional Programme.' },
+          { label: 'Experience', text: 'Three years of relevant practical experience with an Accredited Training Organisation.' },
+          { label: 'Membership', text: 'The designation CA (Singapore).' },
+        ],
+        officialUrl: 'https://isca.org.sg/scaq',
+        sources: [ACRA_SCAQ, { label: 'ISCA: Singapore CA Qualification', url: 'https://isca.org.sg/scaq' }],
+      },
+    ],
+  },
+  facts: [
+    {
+      label: 'Regulator',
+      summary: 'Accounting and Corporate Regulatory Authority (ACRA)',
+      text: 'The Accounting and Corporate Regulatory Authority (ACRA) registers, oversees and disciplines public accountants under the Accountants Act 2004, with its Public Accountants Oversight Committee.',
+      sources: [IFAC_SG],
+    },
+    {
+      label: 'Currency',
+      summary: 'Singapore dollar (SGD)',
+      text: 'Singapore dollar (SGD), issued by the Monetary Authority of Singapore.',
+      sources: [{ label: 'Monetary Authority of Singapore: currency', url: 'https://www.mas.gov.sg/currency' }, IFAC_SG],
+    },
+    {
+      label: 'Accounting standards',
+      text: 'Singapore companies listed on the Singapore Exchange use the Singapore Financial Reporting Standards (International), which are equivalent to IFRS. Other companies may use them too, or the Financial Reporting Standards or the standard for small entities.',
+      sources: [IFAC_SG],
+    },
+    {
+      label: 'Auditing standards',
+      text: 'Singapore Standards on Auditing (SSA), issued by ISCA and based on the International Standards on Auditing.',
+      sources: [IFAC_SG],
+    },
+    {
+      label: 'Who may carry out a statutory audit',
+      text: 'Public accountants registered with ACRA and the firms it approves. A public accountant must be a member of ISCA.',
+      sources: [IFAC_SG, { label: 'IFAC member: Institute of Singapore Chartered Accountants', url: 'https://www.ifac.org/about-ifac/membership/members/institute-singapore-chartered-accountants' }],
+    },
+  ],
+}
+
+const IFAC_NZ = { label: 'IFAC member profile: New Zealand', url: 'https://www.ifac.org/about-ifac/membership/profile/new-zealand' }
+const FMA_BODIES = { label: 'Financial Markets Authority: accredited bodies', url: 'https://www.fma.govt.nz/business/services/accredited-bodies/' }
+
+const NEW_ZEALAND: Country = {
+  slug: 'new-zealand',
+  name: 'New Zealand',
+  code: 'NZ',
+  owner: 'accountingbody',
+  intro: 'Jobs, payroll, tax, accounting and business in New Zealand: professional help, the key facts and free study, in one place.',
+  jobsCountry: 'New Zealand',
+  market: 'australia-nz',
+  readOn: '2 January 2027',
+  localRoute: {
+    intro: 'New Zealand\'s accountants belong to Chartered Accountants Australia and New Zealand or to CPA Australia. Both may license auditors here.',
+    routes: [
+      {
+        body: 'CA ANZ',
+        title: 'CA: Chartered Accountant',
+        text: 'The chartered qualification of Chartered Accountants Australia and New Zealand.',
+        details: [
+          { label: 'Entry', text: 'An accredited degree, or another degree with the further study the body asks for.' },
+          { label: 'Study', text: 'The CA Program, with its Graduate Diploma of Chartered Accounting.' },
+          { label: 'Experience', text: 'Three years of mentored practical experience.' },
+          { label: 'Membership', text: 'Chartered Accountant (CA).' },
+        ],
+        officialUrl: 'https://www.charteredaccountantsanz.com/become-a-member/entry-requirements/chartered-accountant',
+        sources: [{ label: 'CA ANZ: entry requirements for a Chartered Accountant', url: 'https://www.charteredaccountantsanz.com/become-a-member/entry-requirements/chartered-accountant' }, IFAC_NZ],
+      },
+      {
+        body: 'CPA Australia',
+        title: 'CPA: Certified Practising Accountant',
+        text: 'The qualification of CPA Australia, which is also an accredited body in New Zealand.',
+        details: [
+          { label: 'Entry', text: 'An accredited degree.' },
+          { label: 'Study', text: 'The CPA Program.' },
+          { label: 'Experience', text: 'Three years of practical experience.' },
+          { label: 'Membership', text: 'Certified Practising Accountant (CPA).' },
+        ],
+        officialUrl: 'https://www.cpaaustralia.com.au/become-a-cpa/about-the-cpa-program',
+        sources: [FMA_BODIES, IFAC_NZ],
+      },
+    ],
+  },
+  facts: [
+    {
+      label: 'Regulator',
+      summary: 'Financial Markets Authority (FMA)',
+      text: 'The Financial Markets Authority (FMA) oversees auditors and the bodies that license them, under the Auditor Regulation Act 2011. The profession itself is regulated by its professional bodies.',
+      sources: [FMA_BODIES, IFAC_NZ],
+    },
+    {
+      label: 'Currency',
+      summary: 'New Zealand dollar (NZD)',
+      text: 'New Zealand dollar (NZD).',
+      sources: [{ label: 'New Zealand Legislation: Decimal Currency Act 1964', url: 'https://legislation.govt.nz/act/public/1964/27/en/latest/' }],
+    },
+    {
+      label: 'Accounting standards',
+      text: 'The External Reporting Board (XRB) sets the standards. Listed companies, banks and large businesses use NZ IFRS, which is converged with IFRS; other businesses may use the same standards with fewer disclosures.',
+      sources: [IFAC_NZ, { label: 'IFRS Foundation: use of IFRS in New Zealand', url: 'https://www.ifrs.org/content/dam/ifrs/publications/jurisdictions/pdf-profiles/new-zealand-ifrs-profile.pdf' }],
+    },
+    {
+      label: 'Auditing standards',
+      text: 'The New Zealand auditing and assurance standards of the XRB, converged with the International Standards on Auditing.',
+      sources: [IFAC_NZ],
+    },
+    {
+      label: 'Who may carry out a statutory audit',
+      text: 'Licensed auditors in registered audit firms. The licences are given by the accredited bodies, Chartered Accountants Australia and New Zealand (through NZICA) and CPA Australia.',
+      sources: [FMA_BODIES, IFAC_NZ],
+    },
+  ],
+}
+
 /** Every country researched, in hub order. */
-export const COUNTRIES: readonly Country[] = [UK, ETHIOPIA, UNITED_STATES, CANADA, AUSTRALIA, IRELAND]
+export const COUNTRIES: readonly Country[] = [UK, ETHIOPIA, UNITED_STATES, CANADA, AUSTRALIA, IRELAND, NEW_ZEALAND, SINGAPORE, INDIA, SOUTH_AFRICA, KENYA, NIGERIA]
 
 /** The countries the Country Guide shows: those Accounting Body owns. The Country Guide is global and Accounting Body's
  * (D653); EthioTax, already the Ethiopia platform, has none (D652). */
 export function shownCountries(): Country[] {
   return COUNTRIES.filter(c => c.owner === 'accountingbody')
+}
+
+/** The shown countries in the menu's two columns; every one stands in exactly one. */
+const AFRICA_AND_ASIA = ['ET', 'KE', 'NG', 'ZA', 'IN', 'SG']
+export function countryGroups(): { title: string; countries: Country[] }[] {
+  const there = (c: Country) => AFRICA_AND_ASIA.includes(c.code)
+  return [
+    { title: 'Europe, Americas, Oceania', countries: shownCountries().filter(c => !there(c)) },
+    { title: 'Africa and Asia', countries: shownCountries().filter(there) },
+  ]
 }
 
 /** A shown country with this slug, or null. */

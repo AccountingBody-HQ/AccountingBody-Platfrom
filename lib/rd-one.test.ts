@@ -293,6 +293,7 @@ describe('G5 /search is noindex, follow and out of the pages sitemap', () => {
       // W4-1 (D653): the Country Guide hub and its guides (global, Accounting Body's).
       '/countries', '/countries/united-kingdom', '/countries/ethiopia',
       '/countries/united-states', '/countries/canada', '/countries/australia', '/countries/ireland',
+      '/countries/new-zealand', '/countries/singapore', '/countries/india', '/countries/south-africa', '/countries/kenya', '/countries/nigeria',
       // CN-1 (D673): the Contributor Network and the student application.
       '/contributors', '/contributors/apply',
       '/get-help', '/firms-freelancers', '/about', '/contact',

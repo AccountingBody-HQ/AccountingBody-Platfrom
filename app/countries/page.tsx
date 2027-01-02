@@ -75,7 +75,7 @@ export default async function CountriesPage() {
                 </span>
               </Link>
             ))}
-            <div className="flex flex-col justify-center rounded-2xl border border-dashed border-slate-300 p-6 md:p-8">
+            <div className="md:col-span-2 xl:col-span-3 flex flex-col justify-center rounded-2xl border border-dashed border-slate-300 p-6 md:p-8">
               <span className="eyebrow mb-2 block">Coming next</span>
               <p className="font-display text-xl text-navy-950 leading-snug mb-2">More countries will follow</p>
               <p className="text-sm text-slate-600 leading-relaxed">Each new guide is written from official sources, to the same standard as the ones here.</p>

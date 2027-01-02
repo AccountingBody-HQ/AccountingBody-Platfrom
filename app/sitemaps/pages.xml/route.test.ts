@@ -192,7 +192,7 @@ describe('/sitemaps/pages.xml GET', () => {
         'business-management', 'audit-assurance', 'taxation', 'economics'].map(s => `https://accountingbody.com/mock-exams/${s}`),
     ])
     // S-1b: 31 + the ten subject pages of the subjects list.
-    expect(locs).toHaveLength(52) // the consent release: + the customer's Introduction Terms; A1-2: + the two terms pages of the network; W3-4 (D505): /glossary forwards to /dictionary; W4-1: + /countries and the two guides (D653); CN-1: + /contributors and /contributors/apply (D673); batch 2 (D777): + four guides
+    expect(locs).toHaveLength(58) // CG3: + six countries; the consent release: + the customer's Introduction Terms; A1-2: + the two terms pages of the network; W3-4 (D505): /glossary forwards to /dictionary; W4-1: + /countries and the two guides (D653); CN-1: + /contributors and /contributors/apply (D673); batch 2 (D777): + four guides
     expect(new Set(locs).size).toBe(locs.length)
     // The Get Help service pages stay out; the customer's Introduction Terms (a document, not a service page) are in.
     expect(locs.some(l => /\/get-help\/(?!introduction-terms$)|\/faq$|\/how-it-works$|\/study\/mock-exams$/.test(l))).toBe(false)
@@ -215,6 +215,6 @@ describe('/sitemaps/pages.xml GET', () => {
       ...['financial-accounting', 'financial-management', 'management-accounting', 'audit-assurance']
         .map(s => `https://accountingbody.com/mock-exams/${s}`),
     ])
-    expect(locs).toHaveLength(48) // the consent release: + the customer's Introduction Terms; A1-2: + the two terms pages of the network; S-1b: + the ten subject pages; W3-4: − /glossary; W4-1: + the hub and the two guides; CN-1: + the two contributor pages; batch 2 (D777): + four guides
+    expect(locs).toHaveLength(54) // CG3: + six countries; the consent release: + the customer's Introduction Terms; A1-2: + the two terms pages of the network; S-1b: + the ten subject pages; W3-4: − /glossary; W4-1: + the hub and the two guides; CN-1: + the two contributor pages; batch 2 (D777): + four guides
   })
 })

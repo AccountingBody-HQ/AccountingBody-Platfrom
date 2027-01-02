@@ -76,7 +76,7 @@ beforeEach(() => {
 
 describe('lib/countries.ts helpers used by the pages', () => {
   it('names the UK as a sentence does, and Ethiopia as itself', () => {
-    expect(COUNTRIES.map(countryInSentence)).toEqual(['the United Kingdom', 'Ethiopia', 'the United States', 'Canada', 'Australia', 'Ireland'])
+    expect(COUNTRIES.map(countryInSentence)).toEqual(['the United Kingdom', 'Ethiopia', 'the United States', 'Canada', 'Australia', 'Ireland', 'New Zealand', 'Singapore', 'India', 'South Africa', 'Kenya', 'Nigeria'])
     expect(COUNTRIES.map(c => countryPreviewFacts(c).map(f => f.summary))).toEqual([
       ['Financial Reporting Council (FRC)', 'Pound sterling (GBP)'],
       ['Accounting and Auditing Board of Ethiopia (AABE)', 'Ethiopian birr (ETB)'],
@@ -84,6 +84,8 @@ describe('lib/countries.ts helpers used by the pages', () => {
       ['Provincial and territorial CPA bodies; CPAB for public company audits', 'Canadian dollar (CAD)'],
       ['Australian Securities and Investments Commission (ASIC)', 'Australian dollar (AUD)'],
       ['Irish Auditing and Accounting Supervisory Authority (IAASA)', 'Euro (EUR)'],
+      ['Financial Markets Authority (FMA)', 'New Zealand dollar (NZD)'], ['Accounting and Corporate Regulatory Authority (ACRA)', 'Singapore dollar (SGD)'], ['Institute of Chartered Accountants of India (ICAI)', 'Indian rupee (INR)'],
+      ['Independent Regulatory Board for Auditors (IRBA)', 'South African rand (ZAR)'], ['Institute of Certified Public Accountants of Kenya (ICPAK)', 'Kenya shilling (KES)'], ['Financial Reporting Council of Nigeria (FRC)', 'Naira (NGN)'],
     ])
     expect(COUNTRY_JOBS_SHOWN).toBe(6)
   })
@@ -94,7 +96,7 @@ describe('the hub /countries', () => {
     const ab = renderToStaticMarkup(await CountriesPage() as ReactElement)
     expect(ab.indexOf('href="/countries/united-kingdom"')).toBeGreaterThan(-1)
     expect(ab.indexOf('href="/countries/ethiopia"')).toBeGreaterThan(ab.indexOf('href="/countries/united-kingdom"'))
-    expect(shownCountries().map(c => c.slug)).toEqual(['united-kingdom', 'ethiopia', 'united-states', 'canada', 'australia', 'ireland'])
+    expect(shownCountries().map(c => c.slug)).toEqual(['united-kingdom', 'ethiopia', 'united-states', 'canada', 'australia', 'ireland', 'new-zealand', 'singapore', 'india', 'south-africa', 'kenya', 'nigeria'])
     expect(ab).toContain('Financial Reporting Council (FRC)')
     expect(ab).toContain('Accounting and Auditing Board of Ethiopia (AABE)')
     expect(ab).toContain('More countries will follow')
@@ -269,7 +271,7 @@ describe('sitemaps and footer', () => {
     expect(nav.indexOf("id:    'countries',")).toBeLessThan(nav.indexOf("id:    'get-help',"))
     expect(nav).toContain("label: 'Country Guide',")
     expect(nav).toContain("label:       'All Country Guides →',")
-    expect(nav).toContain("shownCountries().map(c => ({ label: c.name, href: `/countries/${c.slug}`")
+    expect(nav).toContain("g.countries.map(c => ({ label: c.name, href: `/countries/${c.slug}`")
     // D652: dropped on EthioTax, like Global Payroll.
     expect(nav).toContain("navSections.filter(section => !(etGetHelpLinks && (section.id === 'global-payroll' || section.id === 'countries')))")
     expect(nav).not.toContain('countriesFor')
